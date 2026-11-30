@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Галактика заметок</title>
+<style>
+:root{color-scheme:dark;--bg:#1c1e22;--fg:#dfe2e8;--mut:#8b919d;--line:#34373f;--panel:rgba(24,26,30,.86)}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+#vg{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.6) 100%);z-index:1}
+#L{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+.lb{position:absolute;left:0;top:0;white-space:nowrap;font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;text-shadow:0 0 6px #000,0 0 2px #000;will-change:transform,opacity;color:#d3d7e0}
+.lb.n{color:#aab0bd;letter-spacing:0}.lb small{display:block;color:#6f7581;font-size:10px;margin-top:2px}
+#top{position:absolute;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 6px;display:flex;gap:8px;z-index:4}
+#q{flex:1;min-width:0;background:var(--panel);border:.5px solid var(--line);border-radius:20px;color:var(--fg);padding:9px 14px;font:inherit;outline:none;-webkit-user-select:text;user-select:text}
+button{background:var(--panel);border:.5px solid var(--line);color:var(--fg);border-radius:20px;padding:8px 14px;font:inherit;cursor:pointer}
+#res{position:absolute;left:12px;right:12px;top:calc(56px + env(safe-area-inset-top,0px));display:flex;gap:6px;flex-wrap:wrap;z-index:4;pointer-events:none}
+#res button,#sheet .chip{pointer-events:auto;border-radius:14px;padding:4px 10px;font-size:12px}
+#sheet{position:absolute;left:0;right:0;bottom:0;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:.5px solid var(--line);border-radius:16px 16px 0 0;z-index:4;transform:translateY(110%);transition:transform .35s cubic-bezier(.2,.8,.2,1);max-height:42%;overflow:auto;touch-action:pan-y;-webkit-user-select:text;user-select:text}
+#sheet.on{transform:none}
+#sheet h3{margin:0 0 4px;font-size:17px;font-weight:500}
+#sheet p{margin:6px 0;color:var(--mut)}
+#sheet .row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#fps{position:absolute;right:12px;top:calc(52px + env(safe-area-inset-top,0px));font:11px ui-monospace,Menlo,monospace;color:var(--mut);z-index:3}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="vg"></div><div id="L"></div>
+<div id="top"><input id="q" placeholder="Поиск: слово или его начало" autocomplete="off"><button id="home">Ядро</button></div>
+<div id="res"></div><div id="sheet"></div><div id="fps"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const norm=s=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const rnd=Math.random,gauss=()=>rnd()+rnd()-1,SPLIT=/[^\p{L}\p{N}]+/u;
+
+/* demo data in the app's model: classes with several parents, notes with a primary and extra classes */
+const CLASSES=[
+{id:'ev',name:'События',p:[]},{id:'ac',name:'Доступы',p:[]},{id:'kn',name:'Знания',p:[]},{id:'pr',name:'Проекты',p:[]},
+{id:'bd',name:'Дни рождения',p:['ev']},{id:'ic',name:'Домофоны',p:['ac']},{id:'st',name:'Учёба',p:['kn']},
+{id:'sc',name:'Расписание',p:['st','ev']},{id:'gh',name:'GitHub-проекты',p:['pr']},{id:'lc',name:'Конспекты',p:['st']}];
+const NOTES=[
+{t:'День рождения мамы',b:'Заказать цветы за неделю.',c:'bd',d:'2027-03-12'},
+{t:'День рождения друга',b:'Купить подарок и забронировать столик.',c:'bd',d:'2026-12-14'},
+{t:'Код домофона (дом)',b:'Демо-запись. В приложении такие заметки хранятся зашифрованными.',c:'ic',k:'подъезд вход дверь калитка'},
+{t:'Домофон в общежитии',b:'Демо-запись.',c:'ic',k:'подъезд вход'},
+{t:'Пары: понедельник',b:'Python, алгебра, польский.',c:'sc',x:['ev']},
+{t:'Пары: среда',b:'Базы данных, алгоритмы.',c:'sc',x:['ev']},
+{t:'Конспект: базы данных',b:'Нормальные формы, индексы, транзакции.',c:'lc',k:'sql таблицы'},
+{t:'Конспект: алгоритмы',b:'Сложность, сортировки, графы.',c:'lc'},
+{t:'Список литературы',b:'Книги к экзамену.',c:'st'},
+{t:'Second brain',b:'Это приложение.',c:'gh',k:'репозиторий код'},
+{t:'Парсер расписания',b:'Скрипт на Python.',c:'gh'},
+{t:'Идеи для сайта',b:'Черновик структуры.',c:'pr',x:['gh']},
+{t:'Дедлайн лабораторной',b:'Сдать отчёт.',c:'ev',d:'2026-12-05'}];
+const REAL=NOTES.length,cName=id=>CLASSES.find(c=>c.id===id).name;
+(()=>{const W=['Идея','План','Заметка','Ссылка','Черновик','Итоги','Вопрос','Контакт','Памятка'],wt=[3,2,4,2,3,2,5,2,3,4],sum=wt.reduce((a,b)=>a+b);
+for(let i=0;i<270;i++){let r=rnd()*sum,k=0;while(r>wt[k]){r-=wt[k];k++}const c=CLASSES[k].id;NOTES.push({t:W[i%9]+' · '+cName(c).toLowerCase()+' '+(i+1),b:'Демо-заметка для заполнения галактики.',c})}})();
+const N=NOTES.length,parentsOf=id=>CLASSES.find(c=>c.id===id).p;
+const subtree=id=>{const s=new Set([id]);let ch=1;while(ch){ch=0;for(const c of CLASSES)if(!s.has(c.id)&&c.p.some(p=>s.has(p))){s.add(c.id);ch=1}}return s};
+const notesIn=id=>{const s=subtree(id);return NOTES.map((n,i)=>i).filter(i=>s.has(NOTES[i].c)||(NOTES[i].x||[]).some(x=>s.has(x)))};
+const ancestors=id=>{const s=new Set([id]),q=[id];while(q.length)for(const p of parentsOf(q.pop()))if(!s.has(p)){s.add(p);q.push(p)}return s};
+
+/* ring layout: one orbit per class, related classes next to each other, a gap between root groups */
+const roots=CLASSES.filter(c=>!c.p.length),order=[],GROUP={},RAD={},gaps=[];
+const tree=(c,g)=>{order.push(c);GROUP[c.id]=g;CLASSES.filter(x=>x.p[0]===c.id).forEach(x=>tree(x,g))};
+roots.forEach(tree);
+{let r=7,prev=-1;order.forEach(c=>{if(prev>=0){if(GROUP[c.id]!==prev){gaps.push(r+1.7);r+=3.4}else r+=1.5}RAD[c.id]=r;prev=GROUP[c.id]})}
+const omega=r=>1.6/Math.pow(r,1.3);
+
+/* renderer */
+const R=new THREE.WebGLRenderer({canvas:$('#c'),antialias:false,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.setClearColor(0x1c1e22);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,.1,1500);
+let W=1,H=1;function resize(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+const GLOW=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);
+r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,255,255,.6)');r.addColorStop(.55,'rgba(255,255,255,.12)');r.addColorStop(1,'rgba(255,255,255,0)');
+g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+const ADD=THREE.AdditiveBlending;
+function points(pos,col,size,op,atten,dyn){const g=new THREE.BufferGeometry(),pa=new THREE.BufferAttribute(pos,3),ca=new THREE.BufferAttribute(col,3);
+if(dyn){pa.setUsage(THREE.DynamicDrawUsage);ca.setUsage(THREE.DynamicDrawUsage)}g.setAttribute('position',pa);g.setAttribute('color',ca);
+const p=new THREE.Points(g,new THREE.PointsMaterial({size,map:GLOW,vertexColors:true,transparent:true,opacity:op,depthWrite:false,blending:ADD,sizeAttenuation:atten!==false}));p.frustumCulled=false;scene.add(p);return p}
+const sprite=(s,o)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffffff,blending:ADD,transparent:true,opacity:o,depthWrite:false}));sp.scale.setScalar(s);scene.add(sp);return sp};
+
+/* background stars, haze, dust belts in the gaps between root groups */
+(()=>{const n=2200,pos=new Float32Array(n*3),col=new Float32Array(n*3);for(let i=0;i<n;i++){const v=new THREE.Vector3(gauss(),gauss(),gauss()).normalize().multiplyScalar(450),b=.2+rnd()*.5;pos.set([v.x,v.y,v.z],i*3);col.set([b,b,b],i*3)}points(pos,col,2.2,.9,false)})();
+for(let i=0;i<8;i++){const h=sprite(110+rnd()*90,.035);h.position.set(gauss()*80,gauss()*12,gauss()*80)}
+const belts=gaps.map(g=>{const n=3200,pos=new Float32Array(n*3),col=new Float32Array(n*3);
+for(let i=0;i<n;i++){const a=rnd()*6.2832,r=g+gauss()*.9;pos.set([Math.cos(a)*r,gauss()*.35,Math.sin(a)*r],i*3);const b=.12+rnd()*.4;col.set([b,b,b],i*3)}return points(pos,col,.17,.9)});
+order.forEach(c=>{const pts=[];for(let i=0;i<96;i++){const a=i/96*6.2832;pts.push(new THREE.Vector3(Math.cos(a)*RAD[c.id],0,Math.sin(a)*RAD[c.id]))}
+scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x8b919d,transparent:true,opacity:.28,depthWrite:false,blending:ADD})))});
+
+/* notes: one Points object, positions computed analytically every frame */
+const nr=new Float32Array(N),na=new Float32Array(N),nw=new Float32Array(N),ny=new Float32Array(N),nb=new Float32Array(N),hs=new Float32Array(N).fill(1),ht=new Float32Array(N).fill(1),pp=new Float32Array(N*3),cc=new Float32Array(N*3);
+for(let i=0;i<N;i++){const r=RAD[NOTES[i].c];nr[i]=i<REAL?r:r+gauss()*.5;na[i]=rnd()*6.2832;nw[i]=omega(r);ny[i]=gauss()*.3;nb[i]=i<REAL?.95:.3+rnd()*.5;
+const d=NOTES[i].d;if(d)NOTES[i].days=Math.ceil((new Date(d+'T00:00:00')-Date.now())/864e5)}
+const beads=points(pp,cc,.5,1,true,true);beads.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),80);
+const urgent=NOTES.map((n,i)=>i).filter(i=>NOTES[i].days>=0&&NOTES[i].days<=14);
+const upool=urgent.map(()=>sprite(2,.5)),hpool=Array.from({length:12},()=>sprite(2.4,.8)),selSp=sprite(3.2,.9);hpool.concat(selSp).forEach(s=>s.visible=false);
+
+/* class beads (bodies) and the core */
+const cb=[],pick=[beads],byKey={},sph=new THREE.SphereGeometry(1,12,8),V=new THREE.Vector3(),mkLb=(cls,html)=>{const l=document.createElement('div');l.className='lb '+cls;l.innerHTML=html;$('#L').appendChild(l);return l};
+const hitMesh=(g,s,b)=>{const h=new THREE.Mesh(sph,new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));h.scale.setScalar(s);h.userData.b=b;g.add(h);pick.push(h)};
+const coreB=(()=>{const g=new THREE.Group();scene.add(g);
+const wire=new THREE.Mesh(sph,new THREE.MeshBasicMaterial({color:0xcfd3dc,wireframe:true,transparent:true,opacity:.8}));wire.scale.setScalar(1.1);g.add(wire);
+const sp=sprite(7,.45);const b={kind:'core',key:'core',item:{name:'Ядро'},g,sp,base:7,hl:1,hlT:1,bo:1,boT:1,w:new THREE.Vector3(),
+lb:mkLb('c0','ЯДРО<small>'+N+' ЗАМЕТОК · '+CLASSES.length+' ОРБИТ</small>')};b.lb.style.textAlign='center';hitMesh(g,3,b);byKey.core=b;return b})();
+CLASSES.forEach(c=>{const root=!c.p.length,g=new THREE.Group();scene.add(g);
+const core=new THREE.Mesh(sph,new THREE.MeshBasicMaterial({color:0xffffff}));core.scale.setScalar(root?.3:.2);g.add(core);
+const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xffffff,blending:ADD,transparent:true,opacity:.9,depthWrite:false}));sp.scale.setScalar(root?3.2:2.2);g.add(sp);
+const b={kind:'c',key:'c:'+c.id,item:c,g,sp,core,base:root?3.2:2.2,r:RAD[c.id],a0:rnd()*6.2832,om:omega(RAD[c.id]),hl:1,hlT:1,bo:1,boT:1,w:new THREE.Vector3(),lb:mkLb('',c.name.toUpperCase())};
+hitMesh(g,1.1,b);cb.push(b);byKey[b.key]=b});
+const nl=NOTES.slice(0,REAL).map((n,i)=>({i,el:mkLb('n',n.t)}));
+const proxies={},nbody=i=>proxies[i]||(proxies[i]={kind:'n',key:'n:'+i,i,item:NOTES[i],w:new THREE.Vector3(pp[i*3],pp[i*3+1],pp[i*3+2])});
+
+/* threads: subclass to its parent, note to its extra classes */
+const links=[];CLASSES.forEach(c=>c.p.length&&links.push([byKey['c:'+c.id],byKey['c:'+c.p[0]],.22,c.p.slice(1)]));
+CLASSES.forEach(c=>c.p.slice(1).forEach(p=>links.push([byKey['c:'+c.id],byKey['c:'+p],.5])));
+NOTES.forEach((n,i)=>(n.x||[]).forEach(x=>links.push([i,byKey['c:'+x],.5])));
+const lg=new THREE.BufferGeometry(),lp=new Float32Array(links.length*6),lc=new Float32Array(links.length*6);
+links.forEach(([,,s],i)=>{lc.set([s,s,s,s,s,s],i*6)});
+lg.setAttribute('position',new THREE.BufferAttribute(lp,3).setUsage(THREE.DynamicDrawUsage));lg.setAttribute('color',new THREE.BufferAttribute(lc,3));
+const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.9,depthWrite:false,blending:ADD}));lines.frustumCulled=false;scene.add(lines);
+const put=(ref,o)=>{if(typeof ref==='number'){lp[o]=pp[ref*3];lp[o+1]=pp[ref*3+1];lp[o+2]=pp[ref*3+2]}else{lp[o]=ref.w.x;lp[o+1]=ref.w.y;lp[o+2]=ref.w.z}};
+
+/* camera: low angle over the disk, the target follows the focused body smoothly */
+const S={th:.5,ph:1.26,rad:140,goalRad:56,vth:0,vph:0,tgt:new THREE.Vector3(),focus:null},sheet=$('#sheet');
+const chip=(key,label)=>`<button class="chip" data-s="${key}">${label}</button>`;
+function focus(b){S.focus=b;cb.concat(coreB).forEach(x=>x.boT=1);
+if(b){if(b.kind!=='n')b.boT=1.5;S.goalRad={core:56,c:15,n:4.5}[b.kind]}else S.goalRad=56;
+selSp.visible=!!b&&b.kind==='n';fill(b)}
+function fill(b){if(!b){sheet.classList.remove('on');return}let h='';
+if(b.kind==='core')h=`<h3>Ядро</h3><p>${CLASSES.length} орбит, ${N} заметок. Коснись бусины или орбиты, чтобы подлететь.</p><div class="row">${roots.map(c=>chip('c:'+c.id,c.name)).join('')}</div>`;
+else if(b.kind==='n'){const n=b.item,cl=[n.c,...(n.x||[])];
+h=`<h3>${n.t}</h3>${n.d?`<p>${n.days<0?'Дата прошла':n.days===0?'Сегодня':'Через '+n.days+' дн.'} · ${n.d}</p>`:''}<p>${n.b}</p><div class="row">${cl.map((c,i)=>chip('c:'+c,(i?'также: ':'')+cName(c))).join('')}</div>`}
+else{const c=b.item,ids=notesIn(c.id),own=ids.filter(i=>i<REAL),sub=CLASSES.filter(x=>x.p.includes(c.id));
+h=`<h3>${c.name}</h3><p>${c.p.length?'Входит в: '+c.p.map(cName).join(', '):'Корневой класс'} · заметок: ${ids.length}</p><div class="row">${c.p.map(p=>chip('c:'+p,'↑ '+cName(p))).join('')}${sub.map(s=>chip('c:'+s.id,s.name)).join('')}${own.slice(0,10).map(i=>chip('n:'+i,NOTES[i].t)).join('')}</div>`}
+sheet.innerHTML=h;sheet.classList.add('on')}
+const goKey=k=>{if(!k)return;focus(k[0]==='n'?nbody(+k.slice(2)):byKey[k])};
+sheet.addEventListener('click',e=>goKey(e.target.dataset&&e.target.dataset.s));$('#home').onclick=()=>focus(null);
+
+/* input: drag to rotate with inertia, pinch or wheel to zoom, tap to pick */
+const cv=R.domElement,ptr=new Map(),ray=new THREE.Raycaster(),nd=new THREE.Vector2();let moved=0,downT=0,pinch=0,lastMove=0;
+const pd=()=>{const a=[...ptr.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;downT=performance.now();S.vth=S.vph=0;if(ptr.size===2)pinch=pd()});
+cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+if(ptr.size===1){const now=performance.now(),dt=Math.max((now-lastMove)/1000,.008);lastMove=now;S.th-=dx*.006;S.ph=clamp(S.ph-dy*.006,.15,2.99);S.vth=clamp(-dx*.006/dt,-6,6);S.vph=clamp(-dy*.006/dt,-6,6)}
+else if(ptr.size===2){const d=pd();if(pinch)S.goalRad=clamp(S.goalRad*pinch/d,3,130);pinch=d}});
+cv.addEventListener('pointerup',e=>{ptr.delete(e.pointerId);if(ptr.size===0&&moved<8&&performance.now()-downT<450)tap(e)});
+cv.addEventListener('pointercancel',e=>ptr.delete(e.pointerId));
+cv.addEventListener('wheel',e=>{e.preventDefault();S.goalRad=clamp(S.goalRad*Math.exp(e.deltaY*.0012),3,130)},{passive:false});
+function tap(e){nd.set(e.clientX/W*2-1,-(e.clientY/H)*2+1);ray.setFromCamera(nd,cam);ray.params.Points.threshold=Math.max(.3,S.rad*.011);
+const h=ray.intersectObjects(pick,false)[0];focus(!h?null:h.object===beads?nbody(h.index):h.object.userData.b)}
+
+/* search: every token must be a prefix of some word (title, text, hidden keywords, class names), case and diacritics ignored */
+const words=NOTES.map(n=>norm([n.t,n.b,n.k||'',cName(n.c),...(n.x||[]).map(cName)].join(' ')).split(SPLIT).filter(Boolean));
+const res=$('#res');let hits=[];
+function search(){const t=norm($('#q').value).split(SPLIT).filter(Boolean),on=t.length>0;
+hits=on?NOTES.map((n,i)=>i).filter(i=>t.every(x=>words[i].some(w=>w.startsWith(x)))):[];
+const mc=new Set();hits.forEach(i=>[NOTES[i].c,...(NOTES[i].x||[])].forEach(c=>ancestors(c).forEach(a=>mc.add(a))));
+const hs_=new Set(hits);for(let i=0;i<N;i++)ht[i]=on?(hs_.has(i)?1:.06):1;
+cb.forEach(b=>b.hlT=on?(mc.has(b.item.id)?1:.3):1);
+res.innerHTML=on?(hits.length?hits.slice(0,6).map(i=>chip('n:'+i,NOTES[i].t)).join(''):'<button disabled>Ничего не найдено</button>'):''}
+$('#q').addEventListener('input',search);
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&hits.length){goKey('n:'+hits[0]);e.target.blur()}});
+res.addEventListener('click',e=>goKey(e.target.dataset&&e.target.dataset.s));
+
+/* frame loop: driven by delta time, nothing is allocated per frame */
+const fps=$('#fps');let T=0,last=performance.now(),fc=0,ft=0;
+const place=(el,x,y,c)=>el.style.transform=`translate(${x|0}px,${y|0}px)${c?' translateX(-50%)':''}`;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.05);last=now;T+=dt;const k8=1-Math.exp(-dt*8),k5=1-Math.exp(-dt*5);
+for(let i=0;i<N;i++){const a=na[i]+T*nw[i];pp[i*3]=Math.cos(a)*nr[i];pp[i*3+1]=ny[i];pp[i*3+2]=Math.sin(a)*nr[i];
+hs[i]+=(ht[i]-hs[i])*k8;const f=nb[i]*hs[i];cc[i*3]=f;cc[i*3+1]=f;cc[i*3+2]=f*1.05}
+beads.geometry.attributes.position.needsUpdate=true;beads.geometry.attributes.color.needsUpdate=true;
+belts.forEach((b,i)=>b.rotation.y+=dt*(.012-i*.003));
+for(const b of cb){const a=b.a0+T*b.om;b.w.set(Math.cos(a)*b.r,0,Math.sin(a)*b.r);b.g.position.copy(b.w)}
+if(S.focus&&S.focus.kind==='n'){const i=S.focus.i;S.focus.w.set(pp[i*3],pp[i*3+1],pp[i*3+2]);selSp.position.copy(S.focus.w);selSp.scale.setScalar(3+.4*Math.sin(T*4))}
+for(const b of cb.concat(coreB)){b.hl+=(b.hlT-b.hl)*k8;b.bo+=(b.boT-b.bo)*k8;b.sp.scale.setScalar(b.base*b.bo);b.sp.material.opacity=Math.min(1,.9*b.hl);if(b.core)b.core.material.color.setScalar(.2+.8*Math.min(1,b.hl))}
+for(let i=0;i<links.length;i++){put(links[i][0],i*6);put(links[i][1],i*6+3)}lg.attributes.position.needsUpdate=true;
+urgent.forEach((i,j)=>{const s=upool[j];s.position.set(pp[i*3],pp[i*3+1],pp[i*3+2]);s.scale.setScalar(1.8+.7*Math.sin(T*3.2+j))});
+hpool.forEach((s,j)=>{const i=hits.length&&hits.length<N?hits[j]:undefined;s.visible=i!==undefined&&j<hits.length;if(s.visible){s.position.set(pp[i*3],pp[i*3+1],pp[i*3+2]);s.scale.setScalar(2.4+.5*Math.sin(T*5+j))}});
+if(!ptr.size){S.th+=S.vth*dt;S.ph=clamp(S.ph+S.vph*dt,.15,2.99);const d=Math.exp(-dt*3.5);S.vth*=d;S.vph*=d;if(!S.focus&&Math.abs(S.vth)<.02)S.th+=dt*.025}
+S.rad+=(S.goalRad-S.rad)*(1-Math.exp(-dt*4));
+if(S.focus)S.tgt.lerp(S.focus.w,k5);else S.tgt.multiplyScalar(1-k5);
+const sp=Math.sin(S.ph);cam.position.set(S.tgt.x+S.rad*sp*Math.sin(S.th),S.tgt.y+S.rad*Math.cos(S.ph),S.tgt.z+S.rad*sp*Math.cos(S.th));cam.lookAt(S.tgt);
+R.render(scene,cam);
+for(const b of cb.concat(coreB)){V.copy(b.w).project(cam);const vis=V.z<1&&Math.abs(V.x)<1.1&&Math.abs(V.y)<1.1;
+b.lb.style.opacity=vis?Math.min(1,b.hl*1.4).toFixed(2):0;place(b.lb,(V.x*.5+.5)*W+(b.kind==='core'?0:8),(-V.y*.5+.5)*H+(b.kind==='core'?10:-6),b.kind==='core')}
+for(const l of nl){V.set(pp[l.i*3],pp[l.i*3+1],pp[l.i*3+2]);const d=S.tgt.distanceTo(V);V.project(cam);
+const sel=S.focus&&S.focus.i===l.i,show=V.z<1&&(sel||(hits.includes(l.i)&&hits.length<8)||(S.rad<18&&d<8));
+l.el.style.opacity=show?(sel?1:Math.max(0,1-d/9)).toFixed(2):0;if(show)place(l.el,(V.x*.5+.5)*W+8,(-V.y*.5+.5)*H-6)}
+fc++;ft+=dt;if(ft>.5){fps.textContent=Math.round(fc/ft)+' fps';fc=0;ft=0}}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
