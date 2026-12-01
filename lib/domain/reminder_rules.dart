@@ -60,8 +60,8 @@ class ReminderRule {
     if (n == null) return const [];
 
     final out = <DateTime>{};
-    for (var guard = 0; guard < 2000; guard++, n = n! + 1) {
-      final o = occurrence(n!);
+    for (var guard = 0; guard < 2000; guard++, n = n + 1) {
+      final o = occurrence(n);
       if (o == null || o.subtract(maxLead).isAfter(until)) break;
       for (final lead in leadTimes) {
         final fire = o.subtract(lead);

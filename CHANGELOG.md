@@ -4,6 +4,21 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-01. Map: cluster structure like the reference
+
+**Problem.** Notes lay in a random ball round their hub, so clusters looked like uniform clouds without structure.
+
+**Changed**
+- The notes of a class are split into "petals" by the first word of the title (rare words are pooled, a group that is too big is cut into equal parts). A petal is a rosette: a sunflower spiral, dense in the middle and thin in height, with a soft core. Petals of one hub get neighbouring hues, hubs get different ones, so a cluster is multicoloured like the photos.
+- Hubs no longer nest into each other (the radius used to double with every level): a class looks for the nearest free spot round the middle of the cluster, in the direction of its parent, so the cluster stays a round disc and is centred on its content. The ring now hugs the content.
+- Petals at the edge throw rays outwards.
+- Unfiled notes sit on concentric rings round a bright vault centre.
+- Clusters take the nearest free spot from the vault, biggest first. Lines: to the nearest cluster placed before (connectivity), to the two nearest neighbours, and spokes from the vault; a line never crosses a third cluster.
+- The ring round a cluster is now short radial ticks with gaps. Close up, notes get titles, and lines go to the petal core and from there to the hub.
+- The screen code is split into files: `galaxy_page.dart` (screen), `galaxy/model.dart`, `galaxy/layout.dart` (pure geometry), `galaxy/scene.dart`, `galaxy/painter.dart`.
+
+**Current state.** Not compiled or run (no Flutter in the environment). The layout was checked with a Python prototype on the demo data and on 24 roots / 7500 notes; the Dart code was ported from it by hand.
+
 ## 2026-11-30. The map: clusters instead of a spiral galaxy
 
 Redesigned after two reference photos (colorful clusters joined by thin lines, and a zoomed view with hubs and linked notes).

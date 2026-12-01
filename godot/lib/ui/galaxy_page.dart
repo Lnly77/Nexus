@@ -1,0 +1,619 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../data/demo_data.dart';
+import '../data/models.dart';
+import '../data/repository.dart';
+import 'home_page.dart';
+import 'note_editor.dart';
+import 'theme.dart';
+
+part 'galaxy/model.dart';
+part 'galaxy/layout.dart';
+part 'galaxy/scene.dart';
+part 'galaxy/painter.dart';
+
+/// The main screen: a map of clusters. The vault sits in the middle, every root
+/// class is a cluster around it, every class is a hub with petals of notes.
+/// Drag to rotate, pinch or wheel to zoom, tap a point, hub or cluster to fly to it.
+/// Drawn natively with a CustomPainter (no webview), data comes from the
+/// repository, so it always shows exactly the notes in the database.
+class GalaxyPage extends StatefulWidget {
+  const GalaxyPage({super.key, required this.repo});
+
+  final Repository repo;
+
+  @override
+  State<GalaxyPage> createState() => _GalaxyPageState();
+}
+
+class _GalaxyPageState extends State<GalaxyPage>
+    with SingleTickerProviderStateMixin {
+  final _scene = _Scene();
+  final _search = TextEditingController();
+  final _fps = ValueNotifier<String>('');
+  final _clock = Stopwatch()..start();
+  late final Ticker _ticker;
+  Duration _last = Duration.zero;
+  double _fpsTime = 0;
+  int _fpsFrames = 0;
+  double _startRad = 50;
+  int _lastMoveMs = 0;
+  List<Note> _results = const [];
+  bool _searching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scene.build(widget.repo);
+    _ticker = createTicker(_onTick)..start();
+    // Labels are cached; drop the cache once the font has really loaded.
+    GoogleFonts.pendingFonts([AppText.mono(), GoogleFonts.manrope()]).then((_) {
+      if (mounted) _GalaxyPainter._tpCache.clear();
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _search.dispose();
+    _fps.dispose();
+    super.dispose();
+  }
+
+  void _onTick(Duration elapsed) {
+    final dt = ((elapsed - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
+    _last = elapsed;
+    _scene.tick(dt);
+    _fpsTime += dt;
+    _fpsFrames++;
+    if (_fpsTime > 0.5) {
+      _fps.value = '${(_fpsFrames / _fpsTime).round()} fps';
+      _fpsTime = 0;
+      _fpsFrames = 0;
+    }
+  }
+
+  void _reload() {
+    setState(() {
+      _shown = null;
+      _scene.build(widget.repo, keepCamera: true);
+      _runSearch(_search.text);
+    });
+  }
+
+  void _select(_Sel? sel) => setState(() => _scene.setSel(sel));
+
+  void _runSearch(String q) {
+    final hasTokens = RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(q);
+    if (!hasTokens) {
+      _results = const [];
+      _searching = false;
+      _scene.matched = null;
+      return;
+    }
+    _results = widget.repo.search(q);
+    _searching = true;
+    _scene.matched = {for (final n in _results) n.id};
+  }
+
+  Future<void> _openEditor([Note? note, String? classId]) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => NoteEditorPage(repo: widget.repo, note: note, initialClassId: classId),
+    ));
+    if (mounted) _reload();
+  }
+
+  Future<void> _openList() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => HomePage(repo: widget.repo),
+    ));
+    if (mounted) _reload();
+  }
+
+  // ------------------------------------------------------------------ input
+
+  void _onScaleStart(ScaleStartDetails d) {
+    _startRad = _scene.cam.goalRad;
+    _scene.cam.vth = 0;
+    _scene.cam.vph = 0;
+    _scene.dragging = true;
+    _lastMoveMs = _clock.elapsedMilliseconds;
+  }
+
+  void _onScaleUpdate(ScaleUpdateDetails d) {
+    final cam = _scene.cam;
+    if (d.pointerCount >= 2) {
+      cam.goalRad = (_startRad / d.scale).clamp(3.0, _scene.maxRad);
+      return;
+    }
+    final now = _clock.elapsedMilliseconds;
+    final dt = math.max((now - _lastMoveMs) / 1000, 0.008);
+    _lastMoveMs = now;
+    final dx = d.focalPointDelta.dx, dy = d.focalPointDelta.dy;
+    cam.th -= dx * 0.006;
+    cam.ph = (cam.ph - dy * 0.006).clamp(0.15, 2.99);
+    cam.vth = (-dx * 0.006 / dt).clamp(-6.0, 6.0);
+    cam.vph = (-dy * 0.006 / dt).clamp(-6.0, 6.0);
+  }
+
+  void _onScaleEnd(ScaleEndDetails d) {
+    _scene.dragging = false;
+    // A finger that rested before lifting must not fling the camera.
+    if (_clock.elapsedMilliseconds - _lastMoveMs > 80) {
+      _scene.cam.vth = 0;
+      _scene.cam.vph = 0;
+    }
+  }
+
+  void _onWheel(PointerSignalEvent e) {
+    if (e is PointerScrollEvent) {
+      _scene.cam.goalRad = (_scene.cam.goalRad * math.exp(e.scrollDelta.dy * 0.0012))
+          .clamp(3.0, _scene.maxRad);
+    }
+  }
+
+  // --------------------------------------------------------------------- UI
+
+  _Sel? _shown; // last selection, kept while the sheet slides out
+  bool _busy = false;
+
+  Future<void> _addTest() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    // Let the button repaint ("Добавляю…") before the heavy part starts.
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    final added = addTestNotes(widget.repo, count: 500);
+    if (!mounted) return;
+    _reload();
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(
+        content: Text('Добавлено $added заметок · всего ${_scene.notes.length}'),
+        duration: const Duration(seconds: 2),
+      ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sel = _scene.sel;
+    if (sel != null) _shown = sel;
+    final empty = _scene.notes.isEmpty;
+    final pad = MediaQuery.of(context).padding;
+    return Scaffold(
+      backgroundColor: AppColors.space,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Listener(
+              onPointerSignal: _onWheel,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onScaleStart: _onScaleStart,
+                onScaleUpdate: _onScaleUpdate,
+                onScaleEnd: _onScaleEnd,
+                onTapUp: (d) => _select(_scene.pick(d.localPosition)),
+                child: CustomPaint(painter: _GalaxyPainter(_scene)),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              ignoring: !empty,
+              child: AnimatedOpacity(
+                opacity: empty ? 1 : 0,
+                duration: Motion.slow,
+                curve: Motion.out,
+                child: _emptyState(),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _topBar(),
+                AnimatedSize(
+                  duration: Motion.base,
+                  curve: Motion.out,
+                  alignment: Alignment.topCenter,
+                  child: _searching ? _resultChips() : const SizedBox(width: double.infinity),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            right: 18,
+            top: pad.top + 66,
+            child: ValueListenableBuilder<String>(
+              valueListenable: _fps,
+              builder: (_, v, __) => Text(v, style: AppText.mono(size: 10, color: AppColors.textFaint)),
+            ),
+          ),
+          _corner(
+            left: true,
+            visible: sel == null,
+            bottom: pad.bottom,
+            child: AppButton(
+              label: _busy ? 'Добавляю…' : '+500',
+              icon: Icons.scatter_plot_outlined,
+              onTap: _busy ? null : _addTest,
+            ),
+          ),
+          _corner(
+            left: false,
+            visible: sel == null,
+            bottom: pad.bottom,
+            child: Pressable(
+              onTap: () => _openEditor(),
+              scale: .9,
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.accent),
+                child: const Icon(Icons.add_rounded, color: AppColors.space, size: 28),
+              ),
+            ),
+          ),
+          Align(alignment: Alignment.bottomCenter, child: _sheetFrame(sel != null)),
+        ],
+      ),
+    );
+  }
+
+  /// A control pinned to a bottom corner that slides away while a sheet is open.
+  Widget _corner({
+    required bool left,
+    required bool visible,
+    required double bottom,
+    required Widget child,
+  }) {
+    return Positioned(
+      left: left ? 16 : null,
+      right: left ? null : 16,
+      bottom: 16 + bottom,
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: AnimatedSlide(
+          offset: visible ? Offset.zero : const Offset(0, .7),
+          duration: Motion.base,
+          curve: Motion.out,
+          child: AnimatedOpacity(
+            opacity: visible ? 1 : 0,
+            duration: Motion.base,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('ПУСТО', style: AppText.mono(size: 11, ls: 2.4, color: AppColors.textFaint)),
+            const SizedBox(height: 12),
+            const Text(
+              'Здесь появится\nтвоя карта мыслей',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, height: 1.2),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Каждая заметка станет точкой.\nЧем больше заметок, тем больше скопления.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textDim, height: 1.5),
+            ),
+            const SizedBox(height: 24),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
+              children: [
+                AppButton(
+                  label: 'Добавить заметку',
+                  icon: Icons.add_rounded,
+                  style: AppButtonStyle.filled,
+                  onTap: () => _openEditor(),
+                ),
+                AppButton(
+                  label: 'Демо-заметки',
+                  onTap: () {
+                    seedDemoData(widget.repo);
+                    _reload();
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+      child: Reveal(
+        dy: -8,
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _search,
+                onChanged: (q) => setState(() => _runSearch(q)),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Найти заметку',
+                  fillColor: const Color(0xE6141619),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppColors.textDim),
+                  suffixIcon: AnimatedSwitcher(
+                    duration: Motion.fast,
+                    child: _search.text.isEmpty
+                        ? const SizedBox(key: ValueKey('empty'), width: 0, height: 0)
+                        : IconButton(
+                            key: const ValueKey('clear'),
+                            icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.textDim),
+                            onPressed: () {
+                              _search.clear();
+                              setState(() => _runSearch(''));
+                            },
+                          ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            AppIconButton(
+              icon: Icons.center_focus_strong_outlined,
+              tooltip: 'К ядру',
+              onTap: () => _select(null),
+            ),
+            const SizedBox(width: 8),
+            AppIconButton(
+              icon: Icons.view_list_rounded,
+              tooltip: 'Список заметок',
+              onTap: _openList,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _resultChips() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _results.isEmpty ? 'НИЧЕГО НЕ НАЙДЕНО' : 'НАЙДЕНО · ${_results.length}',
+            style: AppText.mono(size: 10.5, ls: 1.2, color: AppColors.textFaint),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < math.min(8, _results.length); i++)
+                Reveal(
+                  key: ValueKey(_results[i].id),
+                  delay: Duration(milliseconds: 35 * i),
+                  dy: 6,
+                  child: AppChip(
+                    label: _results[i].title,
+                    onTap: () {
+                      final k = _scene.noteIndex[_results[i].id];
+                      if (k != null) _select(_Sel(_Kind.note, k));
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String label, _Sel target) => AppChip(label: label, onTap: () => _select(target));
+
+  /// Bottom sheet: slides up when something is selected, keeps its content
+  /// while sliding out, and cross-fades when the selection changes.
+  Widget _sheetFrame(bool open) {
+    final maxH = MediaQuery.of(context).size.height * 0.46;
+    final shown = _shown;
+    return IgnorePointer(
+      ignoring: !open,
+      child: AnimatedSlide(
+        offset: open ? Offset.zero : const Offset(0, 1.02),
+        duration: Motion.slow,
+        curve: Motion.emphasized,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxH),
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              color: Color(0xF0141619),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              border: Border(top: BorderSide(color: AppColors.line, width: .8)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: SizedBox(
+                width: double.infinity,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 12, 14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.line,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      AnimatedSize(
+                        duration: Motion.base,
+                        curve: Motion.out,
+                        alignment: Alignment.topCenter,
+                        child: AnimatedSwitcher(
+                          duration: Motion.base,
+                          switchInCurve: Motion.out,
+                          transitionBuilder: (c, a) => FadeTransition(
+                            opacity: a,
+                            child: SlideTransition(
+                              position: Tween(begin: const Offset(0, .04), end: Offset.zero).animate(a),
+                              child: c,
+                            ),
+                          ),
+                          child: KeyedSubtree(
+                            key: ValueKey(shown),
+                            child: shown == null
+                                ? const SizedBox(width: double.infinity)
+                                : _sheetContent(shown),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sheetContent(_Sel sel) {
+    final sc = _scene;
+    if (sel.kind == _Kind.core) {
+      return _sheetBody(
+        'Ядро',
+        '${sc.classes.length} классов, ${sc.notes.length} заметок. '
+            'Коснись скопления, класса или точки, чтобы подлететь.',
+        [
+          for (var i = 0; i < sc.classes.length; i++)
+            if (sc.classes[i].c.isRoot) _chip(sc.classes[i].c.name, _Sel(_Kind.cls, i)),
+        ],
+      );
+    }
+    if (sel.kind == _Kind.cls) {
+      if (sel.i >= sc.classes.length) return const SizedBox(width: double.infinity);
+      final c = sc.classes[sel.i];
+      final ids = sc.noteIdxInClass(sel.i);
+      final parents = [for (final p in c.c.parentIds) sc.classById[p]].whereType<_Cls>();
+      final subs = [
+        for (var i = 0; i < sc.classes.length; i++)
+          if (sc.classes[i].c.parentIds.contains(c.c.id)) i,
+      ];
+      return _sheetBody(
+        c.c.name,
+        '${c.c.isRoot ? 'Корневой класс' : 'Входит в: ${parents.map((p) => p.c.name).join(', ')}'}'
+            ' · заметок: ${ids.length}${c.c.encrypted ? ' · защищённый класс' : ''}',
+        [
+          for (final p in parents) _chip('↑ ${p.c.name}', _Sel(_Kind.cls, p.index)),
+          for (final i in subs) _chip(sc.classes[i].c.name, _Sel(_Kind.cls, i)),
+          for (final i in ids.take(12)) _chip(sc.notes[i].n.title, _Sel(_Kind.note, i)),
+        ],
+        action: AppButton(
+          label: 'Добавить сюда заметку',
+          icon: Icons.add_rounded,
+          onTap: () => _openEditor(null, c.c.id),
+        ),
+      );
+    }
+    if (sel.i >= sc.notes.length) return const SizedBox(width: double.infinity);
+    final nt = sc.notes[sel.i];
+    final n = nt.n;
+    final locked = widget.repo.isNoteEncrypted(n.id);
+    final days = nt.days;
+    final date = n.eventAt == null
+        ? ''
+        : '${days! < 0 ? 'Дата прошла' : days == 0 ? 'Сегодня' : 'Через $days дн.'}'
+            ' · ${_fmt(n.eventAt!)}\n';
+    return _sheetBody(
+      n.title,
+      locked ? '$date🔒 Защищённая заметка. Открой её, чтобы прочитать.' : '$date${n.body}',
+      [
+        for (final id in n.classIds)
+          if (sc.classById[id] != null)
+            _chip(sc.classById[id]!.c.name, _Sel(_Kind.cls, sc.classById[id]!.index)),
+      ],
+      action: AppButton(
+        label: 'Открыть',
+        icon: Icons.edit_outlined,
+        style: AppButtonStyle.filled,
+        onTap: () => _openEditor(n),
+      ),
+    );
+  }
+
+  Widget _sheetBody(String title, String text, List<Widget> chips, {Widget? action}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  title,
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600, height: 1.25),
+                ),
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close_rounded, size: 20, color: AppColors.textDim),
+              onPressed: () => _select(null),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Text(text, style: const TextStyle(color: AppColors.textDim, height: 1.5, fontSize: 14)),
+        ),
+        if (chips.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < chips.length; i++)
+                Reveal(delay: Duration(milliseconds: math.min(i, 8) * 30), dy: 6, child: chips[i]),
+            ],
+          ),
+        ],
+        if (action != null) ...[
+          const SizedBox(height: 16),
+          Align(alignment: Alignment.centerLeft, child: action),
+        ],
+      ],
+    );
+  }
+
+  String _fmt(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
+}

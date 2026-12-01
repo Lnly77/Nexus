@@ -24,7 +24,7 @@ Flutter for the interface, Godot 4 for the 3D galaxy (embedded), SQLite with FTS
 | --- | --- |
 | `lib/data/` | SQLite schema, models, repository (class graph, notes, search) |
 | `lib/domain/` | Pure logic without I/O, for example reminder rules |
-| `lib/ui/` | Temporary list screens (the galaxy view will replace the home screen) |
+| `lib/ui/` | The map screen (`galaxy_page.dart`, its layout, scene and painter in `galaxy/`) and temporary list screens |
 | `test/` | Unit tests |
 | `godot/` | Godot 4 project: the native galaxy view (first draft). Open `godot/project.godot` in Godot 4.3+ |
 | `prototypes/galaxy/` | Single-file web prototype of the galaxy view (Three.js), used to design the look and interaction |
