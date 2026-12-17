@@ -4,6 +4,83 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-02. Note types, smart add, task lifecycle, diagrams
+
+All of it was written without Flutter at hand: **not compiled and not run**. Finished items are struck through in `docs/ROADMAP.md`.
+
+**Note types.** A catalog of 34 types (event, task, meeting, habit, goal, idea, person, place, book, expense, health, list, recipe and more) with fields, icons, templates and behavior. The type is chosen in the editor; a class can set a default type. See `docs/NOTE_TYPES.md`.
+
+**Smart add.** The "+" button on the map opens a one-line quick capture. From the words the system determines the type, the class (from the words of existing notes) and the date ("tomorrow at 9", "on Friday at 18:30", "in 2 weeks", "every year on March 12"); symbols `#class` and `@person`. No fitting class: "Входящие" (Inbox). The editor of a new note shows the same as suggestions.
+
+**Lifecycle.** Statuses (open, in progress, waiting, done, cancelled), "Done" in one tap on the map, in the list, on the "Soon" screen and in the notification, repeating tasks move to the next date, done items dim and go to the archive after 7 days, past one-off events after 30 days. A "Done and archive" screen (map menu). Overdue items on the "Soon" screen with a "move to tomorrow" button. "Done" and "Snooze for an hour" buttons in the notification (Android).
+
+**Links.** `[[title]]` in the text makes a link to that note; the card shows links and backlinks. Typed links exist in the database.
+
+**Diagrams.** The class screen has a "List / Diagrams" switch: statuses and done per week, expenses by month and category, health values and mood, a habit calendar and streak, book and movie ratings, split by subclass and type.
+
+**Data and performance.** Schema v3 (migrates by itself), indexes for the common queries, folder export and import carry types, statuses, fields, the archive and links. Archived notes stay off the map and out of search.
+
+**Not done.** The new graph map (Part 2), custom types builder, smart search in plain language, MCP for an AI, animation redesign, optimization, license.
+
+## 2026-12-01. Rebrand: the app is called Nexus
+
+- The name "Nexus" (no subtitle) in the app, on the Android launcher, in the title, README and docs; the central cluster on the map is called "Nexus".
+- Dart package `nexus` (was `second_brain`), Android application id and namespace `dev.nexus.app` (was `com.example.second_brain`), `MainActivity` moved to the new package.
+- The database file `second_brain.db` is renamed to `nexus.db` on first launch if it is there.
+- The internal name of the encryption key stayed the same (`second_brain_note_key`) on purpose, otherwise protected notes would not open.
+- **Important:** because of the new `applicationId` Android installs the app as a new one and the old data does not carry over. To keep notes: Settings, "Export to folder" in the old app, "Import from folder" in the new one. See `RUN.ru.md`.
+- The icon and splash are unchanged for now (Part 8 of the plan).
+
+## 2026-12-01. Plan extended
+
+Documentation only, no code changed. `docs/ROADMAP.md` now has the items the author asked for:
+
+- rebrand to Nexus (Part 0);
+- note types ("marks") for every kind of thought, a builder for custom types, links between notes, task and event lifecycle (what to do with done items), smart editing (Part 1);
+- a full redesign of the map into a practical graph with links between notes, classes and subclasses (Part 2);
+- actions in the notification: "Done" and "Snooze" (Part 3);
+- smart search in plain language and smart add: the system determines the type, class and subclass itself (Part 4);
+- animation redesign (Part 8);
+- connecting an external AI through MCP: it searches, reads, adds and edits notes on your request, with permissions, a log and rollback (new Part 9);
+- optimization (new Part 10).
+
+The English roadmap is now aligned with the Russian one (it was missing about 15 items).
+
+## 2026-12-01. Reminders, protection, word-form search, import and folder sync
+
+A large pass over the roadmap. Written without Flutter at hand: **not compiled and not run**, tests were not executed.
+
+**Data**
+- Schema v2 (the migration rebuilds the search index by itself): notes get a repeat rule, reminder lead times and their own search words; classes get default lead times.
+- Class lifecycle: rename, move (several parents, cycles are rejected), protect, delete: subclasses move up a level, notes move to the parent, and without a parent they stay without a class next to the core.
+- "Classes" screen (map menu, three dots) for all of it.
+
+**Reminders**
+- The planner (`lib/domain/reminder_planner.dart`) picks the 60 nearest notifications (iOS keeps at most 64); `ReminderService` hands them to the system, so they arrive with the app closed. Re-planned on start and after any change.
+- Lead times come from the note, else from the nearest class, else "a day before and at the time".
+- In the editor: date and time, repeat (year, month, week, day), "remind a week / a day / an hour before / at the time".
+- "Soon" screen: next events in groups. Windows and Linux have no scheduled notifications (a plugin limit), the screen covers them.
+- Android: permissions, notification receivers, desugaring, minSdk 23, `FlutterFragmentActivity` (configured in `android/`).
+
+**Search**
+- Words are reduced to a stem in Russian and Polish (ё, й, diacritics, endings) and the index is built from stems: "домофону" finds "домофон".
+- When nothing matches, search tolerates typos (up to two for long words).
+- Class names and the note's "other words for search" are indexed; bodies of protected notes are not.
+
+**Security**
+- A protected class encrypts the text of its notes and of all subclasses (AES-256-GCM, key in the system keystore). Opening asks for biometrics or PIN, then stays open for two minutes. Details and limits in `SECURITY.md`.
+
+**Between devices and import**
+- Folder export and import: `classes.json` and one `notes/<id>.md` per note with a header. Give the folder to Syncthing or a cloud. The newer copy wins, deletions are not carried over yet.
+- Google Calendar import: an `.ics` file (Export in calendar settings). An event is added once and never overwrites your edits.
+- "Settings" screen (map menu).
+
+**Project**
+- CI (analysis and tests), CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, issue and PR templates; tests: word forms, planner, .ics parsing, repository, export and import.
+- Removed accidental copies of `lib/` and `docs/` inside `godot/` (they duplicated the root and got in the way of analysis); the real Godot files stay.
+
+**Not done in this pass.** License (needs your decision), semantic search, Godot, trash, version history, widgets.
+
 ## 2026-12-01. Map: cluster structure like the reference
 
 **Problem.** Notes lay in a random ball round their hub, so clusters looked like uniform clouds without structure.

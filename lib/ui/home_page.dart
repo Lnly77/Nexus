@@ -115,7 +115,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Мой мозг'),
+        title: const Text('Nexus'),
         actions: [
           IconButton(
             tooltip: 'Новый класс',

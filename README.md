@@ -1,8 +1,8 @@
-# Second Brain
+# Nexus
 
 [English](README.md) · [Русский](README.ru.md)
 
-A personal knowledge base shaped like a galaxy. One place for everything that does not fit a calendar: door codes, class schedules, project notes, special details, plus reminders that reach you at the right time.
+**Nexus** is a personal knowledge base with a map of how everything connects. One place for everything that does not fit a calendar: door codes, class schedules, project notes, special details, plus reminders that reach you at the right time.
 
 > **Status: pre-alpha.** The code has not been compiled or run yet. Expect rough edges.
 
@@ -32,18 +32,19 @@ Flutter for the interface, Godot 4 for the 3D galaxy (embedded), SQLite with FTS
 
 ## Run
 
-```
-flutter create second_brain
-cd second_brain
-```
-
-Then copy `pubspec.yaml`, `lib/` and `test/` from this repository over the generated project, delete the generated `test/widget_test.dart`, and run:
+Open the folder in Android Studio or VS Code, pick an emulator or a phone and run:
 
 ```
 flutter pub get
 flutter test
 flutter run
 ```
+
+The first launch needs internet (the fonts are downloaded once). The Android application id is `dev.nexus.app`; it changed from `com.example.second_brain` when the app was renamed, so Android installs it as a new app: export your notes first (Settings, Export to folder) and import them into the new one.
+
+## More
+
+- [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Design](docs/DESIGN.md) · [Note types and diagrams](docs/NOTE_TYPES.md) · [Platform notes](docs/PLATFORMS.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 ## Documentation language
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -10,9 +11,17 @@ import 'package:google_fonts/google_fonts.dart';
 import '../data/demo_data.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
+import '../domain/note_kinds.dart';
+import '../services/reminder_service.dart';
+import 'class_data_page.dart';
+import 'classes_page.dart';
+import 'done_page.dart';
 import 'home_page.dart';
 import 'note_editor.dart';
+import 'quick_add.dart';
+import 'settings_page.dart';
 import 'theme.dart';
+import 'upcoming_page.dart';
 
 part 'galaxy/model.dart';
 part 'galaxy/layout.dart';
@@ -53,6 +62,7 @@ class _GalaxyPageState extends State<GalaxyPage>
     super.initState();
     _scene.build(widget.repo);
     _ticker = createTicker(_onTick)..start();
+    ReminderService.instance.changes.addListener(_onExternalChange);
     // Labels are cached; drop the cache once the font has really loaded.
     GoogleFonts.pendingFonts([AppText.mono(), GoogleFonts.manrope()]).then((_) {
       if (mounted) _GalaxyPainter._tpCache.clear();
@@ -61,6 +71,7 @@ class _GalaxyPageState extends State<GalaxyPage>
 
   @override
   void dispose() {
+    ReminderService.instance.changes.removeListener(_onExternalChange);
     _ticker.dispose();
     _search.dispose();
     _fps.dispose();
@@ -80,12 +91,18 @@ class _GalaxyPageState extends State<GalaxyPage>
     }
   }
 
+  void _onExternalChange() {
+    if (mounted) _reload();
+  }
+
   void _reload() {
     setState(() {
       _shown = null;
       _scene.build(widget.repo, keepCamera: true);
       _runSearch(_search.text);
     });
+    // Notes or dates may have changed: re-plan the system notifications.
+    unawaited(ReminderService.instance.sync(widget.repo));
   }
 
   void _select(_Sel? sel) => setState(() => _scene.setSel(sel));
@@ -107,6 +124,59 @@ class _GalaxyPageState extends State<GalaxyPage>
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => NoteEditorPage(repo: widget.repo, note: note, initialClassId: classId),
     ));
+    if (mounted) _reload();
+  }
+
+  Future<void> _quickAdd() async {
+    final draft = await showQuickAdd(context, widget.repo);
+    if (!mounted) return;
+    if (draft != null) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => NoteEditorPage(repo: widget.repo, draft: draft)),
+      );
+    }
+    if (mounted) _reload();
+  }
+
+  Future<void> _openMenu() async {
+    final pick = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: AppColors.line, width: .8),
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final e in const [
+                (Icons.event_outlined, 'Скоро', 0),
+                (Icons.account_tree_outlined, 'Классы', 1),
+                (Icons.inventory_2_outlined, 'Сделано и архив', 3),
+                (Icons.tune_rounded, 'Настройки', 2),
+              ])
+                ListTile(
+                  leading: Icon(e.$1, color: AppColors.textDim),
+                  title: Text(e.$2),
+                  onTap: () => Navigator.pop(ctx, e.$3),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    final Widget page = switch (pick) {
+      0 => UpcomingPage(repo: widget.repo),
+      1 => ClassesPage(repo: widget.repo),
+      3 => DonePage(repo: widget.repo),
+      _ => SettingsPage(repo: widget.repo),
+    };
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     if (mounted) _reload();
   }
 
@@ -252,7 +322,7 @@ class _GalaxyPageState extends State<GalaxyPage>
             visible: sel == null,
             bottom: pad.bottom,
             child: Pressable(
-              onTap: () => _openEditor(),
+              onTap: _quickAdd,
               scale: .9,
               child: Container(
                 width: 56,
@@ -385,6 +455,12 @@ class _GalaxyPageState extends State<GalaxyPage>
               icon: Icons.view_list_rounded,
               tooltip: 'Список заметок',
               onTap: _openList,
+            ),
+            const SizedBox(width: 8),
+            AppIconButton(
+              icon: Icons.more_horiz_rounded,
+              tooltip: 'Меню',
+              onTap: _openMenu,
             ),
           ],
         ),
@@ -533,35 +609,81 @@ class _GalaxyPageState extends State<GalaxyPage>
           for (final i in subs) _chip(sc.classes[i].c.name, _Sel(_Kind.cls, i)),
           for (final i in ids.take(12)) _chip(sc.notes[i].n.title, _Sel(_Kind.note, i)),
         ],
-        action: AppButton(
-          label: 'Добавить сюда заметку',
-          icon: Icons.add_rounded,
-          onTap: () => _openEditor(null, c.c.id),
+        action: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            AppButton(
+              label: 'Добавить заметку',
+              icon: Icons.add_rounded,
+              onTap: () => _openEditor(null, c.c.id),
+            ),
+            AppButton(
+              label: 'Список и диаграммы',
+              icon: Icons.insights_rounded,
+              onTap: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => ClassDataPage(repo: widget.repo, classId: c.c.id)),
+                );
+                if (mounted) _reload();
+              },
+            ),
+          ],
         ),
       );
     }
     if (sel.i >= sc.notes.length) return const SizedBox(width: double.infinity);
     final nt = sc.notes[sel.i];
     final n = nt.n;
+    final kind = NoteKinds.byId(n.kind);
     final locked = widget.repo.isNoteEncrypted(n.id);
     final days = nt.days;
+    final head = [kind.name, if (kind.hasStatus) NoteStatus.label(n.status)].join(' · ');
     final date = n.eventAt == null
         ? ''
         : '${days! < 0 ? 'Дата прошла' : days == 0 ? 'Сегодня' : 'Через $days дн.'}'
             ' · ${_fmt(n.eventAt!)}\n';
+    final facts = [
+      for (final f in kind.fields)
+        if (n.fields[f.key] != null && n.fields[f.key] != '')
+          '${f.label}: ${f.type == FieldType.rating ? '★' : ''}${n.fields[f.key]}${f.unit == null ? '' : ' ${f.unit}'}',
+    ].join('\n');
+    final links = widget.repo.linksOf(n.id);
+    final finishable = kind.hasStatus || n.repeat != 'none' || n.kind == 'habit';
+    final done = n.status == NoteStatus.done;
     return _sheetBody(
       n.title,
-      locked ? '$date🔒 Защищённая заметка. Открой её, чтобы прочитать.' : '$date${n.body}',
+      '$head\n$date${facts.isEmpty ? '' : '$facts\n'}'
+              '${locked ? '🔒 Защищённая заметка. Открой её, чтобы прочитать.' : n.body}'
+          .trim(),
       [
         for (final id in n.classIds)
-          if (sc.classById[id] != null)
-            _chip(sc.classById[id]!.c.name, _Sel(_Kind.cls, sc.classById[id]!.index)),
+          if (sc.classById[id] != null) _chip(sc.classById[id]!.c.name, _Sel(_Kind.cls, sc.classById[id]!.index)),
+        for (final l in links)
+          if (sc.noteIndex[l.other.id] != null)
+            _chip('${l.outgoing ? '→' : '←'} ${l.other.title}', _Sel(_Kind.note, sc.noteIndex[l.other.id]!)),
       ],
-      action: AppButton(
-        label: 'Открыть',
-        icon: Icons.edit_outlined,
-        style: AppButtonStyle.filled,
-        onTap: () => _openEditor(n),
+      action: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          if (finishable)
+            AppButton(
+              label: done ? 'Вернуть в работу' : 'Выполнено',
+              icon: done ? Icons.undo_rounded : Icons.check_rounded,
+              style: AppButtonStyle.filled,
+              onTap: () {
+                done ? widget.repo.reopenNote(n.id) : widget.repo.completeNote(n.id);
+                _reload();
+              },
+            ),
+          AppButton(
+            label: 'Открыть',
+            icon: Icons.edit_outlined,
+            style: finishable ? AppButtonStyle.tonal : AppButtonStyle.filled,
+            onTap: () => _openEditor(n),
+          ),
+        ],
       ),
     );
   }

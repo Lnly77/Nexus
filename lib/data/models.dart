@@ -6,6 +6,8 @@ class NoteClass {
     required this.color,
     required this.encrypted,
     required this.parentIds,
+    this.leadMinutes,
+    this.defaultKind,
   });
 
   final String id;
@@ -15,10 +17,17 @@ class NoteClass {
   final int color;
 
   /// Notes of this class (and of all its subclasses) must be stored encrypted.
-  /// The flag is stored now; encryption itself is not implemented yet.
+  /// Applies to everything below it as well (the stricter rule wins).
   final bool encrypted;
 
   final List<String> parentIds;
+
+  /// Default reminder lead times for the notes of this class, in minutes
+  /// before the event (for example [10080, 1440, 0]). Null: inherit.
+  final List<int>? leadMinutes;
+
+  /// Type new notes of this class start with (see note_kinds.dart). Null: note.
+  final String? defaultKind;
 
   bool get isRoot => parentIds.isEmpty;
 }
@@ -33,6 +42,14 @@ class Note {
     required this.classIds,
     this.primaryClassId,
     this.eventAt,
+    this.repeat = 'none',
+    this.leadMinutes,
+    this.keywords = '',
+    this.kind = 'note',
+    this.status = 'open',
+    this.doneAt,
+    this.fields = const {},
+    this.archived = false,
   });
 
   final String id;
@@ -44,9 +61,40 @@ class Note {
   /// Date of the event for date-like notes (a birthday, a deadline).
   final DateTime? eventAt;
 
+  /// How the event repeats: none, daily, weekly, monthly or yearly.
+  final String repeat;
+
+  /// Own reminder lead times in minutes; null means: use the class defaults.
+  final List<int>? leadMinutes;
+
+  /// The type of the note (see note_kinds.dart).
+  final String kind;
+
+  /// open, in_progress, waiting, done or cancelled.
+  final String status;
+  final DateTime? doneAt;
+
+  /// Values of the type's extra fields, by field key.
+  final Map<String, Object?> fields;
+
+  /// Finished notes leave the map and go to the archive.
+  final bool archived;
+
+  /// Extra words to find the note by (aliases the user adds by hand).
+  final String keywords;
+
   /// The class where the note "lives" in the galaxy.
   final String? primaryClassId;
 
   /// All classes of the note, including the primary one.
   final List<String> classIds;
+}
+
+/// A link from or to a note. [outgoing] is true when the note we asked about
+/// links to [other], false for a backlink.
+class NoteLink {
+  const NoteLink(this.other, this.kind, this.outgoing);
+  final Note other;
+  final String kind;
+  final bool outgoing;
 }

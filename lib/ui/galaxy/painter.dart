@@ -286,6 +286,7 @@ class _GalaxyPainter extends CustomPainter {
       final dc = (.30 * f / n.sz * n.size).clamp(1.5, 8.5).toDouble() * (hit ? 1.7 : 1.0) * n.appear;
       final sc = dc * 3.8 / _dotPx;
       final tw = .9 + .1 * math.sin(t * 1.6 + n.tw);
+      if (NoteStatus.isFinished(n.n.status)) dim *= .35;
       final al = (dim * n.bright * tw * 255).round().clamp(0, 255);
       _cl[q] = (al << 24) | (n.color & 0xFFFFFF);
       _xf[q * 4] = sc;

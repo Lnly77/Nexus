@@ -52,7 +52,7 @@ void seedDemoData(Repository repo) {
       lectures);
   note('Конспект: алгоритмы', 'Сложность, сортировки, графы.', lectures);
   note('Список литературы', 'Книги к экзамену.', study);
-  note('Second brain', 'Это приложение.', github);
+  note('Nexus', 'Это приложение.', github);
   note('Парсер расписания', 'Скрипт на Python.', github);
   note('Идеи для сайта', 'Черновик структуры.', projects, extra: [github]);
   note('Дедлайн лабораторной', 'Сдать отчёт.', events, date: '2026-12-05');

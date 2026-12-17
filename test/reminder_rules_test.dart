@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:second_brain/domain/reminder_rules.dart';
+import 'package:nexus/domain/reminder_rules.dart';
 
 void main() {
   test('yearly rule from Feb 29 clamps in non-leap years', () {

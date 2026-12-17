@@ -97,7 +97,7 @@ class _Scene extends ChangeNotifier {
     }
 
     // ---- clusters: the vault first, then one per root class
-    clusters = [_Cluster(0, -1)..name = 'Мой мозг'..spinRate = .03];
+    clusters = [_Cluster(0, -1)..name = 'Nexus'..spinRate = .03];
     for (var i = 0; i < cs.length; i++) {
       if (parent[i] >= 0) continue;
       final k = _Cluster(clusters.length, i)..name = classes[i].c.name;

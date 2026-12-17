@@ -1,0 +1,67 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nexus/data/models.dart';
+import 'package:nexus/domain/smart_add.dart';
+
+NoteClass cls(String id, String name) =>
+    NoteClass(id: id, name: name, color: 0, encrypted: false, parentIds: const []);
+
+Note note(String id, String title, String classId, {String kind = 'note'}) => Note(
+      id: id,
+      title: title,
+      body: '',
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+      classIds: [classId],
+      primaryClassId: classId,
+      kind: kind,
+    );
+
+void main() {
+  final now = DateTime(2026, 12, 15, 10);
+  final index = SmartIndex(
+    [cls('st', 'Учёба'), cls('home', 'Дом')],
+    [
+      note('1', 'Конспект: алгоритмы', 'st'),
+      note('2', 'Конспект: базы данных', 'st'),
+      note('3', 'Купить хлеб', 'home', kind: 'task'),
+    ],
+  );
+
+  test('a task with a date', () {
+    final s = SmartAdd.analyze('Позвонить маме завтра в 9', index, now);
+    expect(s.kindId, 'task');
+    expect(s.eventAt, DateTime(2026, 12, 16, 9));
+    expect(s.title, 'Позвонить маме');
+  });
+
+  test('a birthday repeats every year', () {
+    final s = SmartAdd.analyze('день рождения Марека 12 марта', index, now);
+    expect(s.kindId, 'event');
+    expect(s.repeat, 'yearly');
+    expect(s.eventAt, DateTime(2027, 3, 12, 9));
+    expect(s.title, 'День рождения Марека');
+  });
+
+  test('money means an expense, a link means a link, a question mark a question', () {
+    expect(SmartAdd.analyze('купил хлеб за 120 руб', index, now).kindId, 'expense');
+    expect(SmartAdd.analyze('https://example.com/page', index, now).kindId, 'link');
+    expect(SmartAdd.analyze('как работает индекс?', index, now).kindId, 'question');
+  });
+
+  test('the class comes from the words of existing notes', () {
+    final s = SmartAdd.analyze('конспект по базам данных', index, now);
+    expect(s.bestClass?.classId, 'st');
+  });
+
+  test('#tag chooses the class and is removed from the title', () {
+    final s = SmartAdd.analyze('#дом купить молоко', index, now);
+    expect(s.bestClass?.classId, 'home');
+    expect(s.title, 'Купить молоко');
+  });
+
+  test('a text with nothing to go on stays a plain note', () {
+    final s = SmartAdd.analyze('просто мысль без примет', index, now);
+    expect(s.kindId, 'note');
+    expect(s.eventAt, isNull);
+  });
+}
