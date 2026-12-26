@@ -4,6 +4,12 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. Protection filter on the graph
+
+- Filter protected or unprotected classes and notes. Protection is inherited through any parent class.
+- This only filters the map; it does not change the app's encryption or unlock rules.
+- Added tests for a protected class, an inherited protected subclass and an ordinary class.
+
 ## 2026-12-26. Date range filter on the graph
 
 - Choose an inclusive calendar date range; notes are matched by event date, or creation date when no event date is set.

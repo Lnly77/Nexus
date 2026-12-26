@@ -8,6 +8,11 @@ NoteClass cls(String id, String name, [List<String> parents = const []]) =>
     NoteClass(
         id: id, name: name, color: 0, encrypted: false, parentIds: parents);
 
+NoteClass protectedCls(String id, String name,
+        [List<String> parents = const []]) =>
+    NoteClass(
+        id: id, name: name, color: 0, encrypted: true, parentIds: parents);
+
 Note note(String id, String cid,
         {String kind = 'note', String status = 'open', DateTime? at}) =>
     Note(
@@ -95,6 +100,46 @@ void main() {
       g.nodes.where((n) => !n.isClass).map((n) => n.noteId),
       unorderedEquals(['n1', 'n2', 'n4']),
     );
+  });
+
+  test('protection filters include inherited protection from any ancestor', () {
+    final protectedClasses = [
+      cls('root', 'Root'),
+      protectedCls('vault', 'Vault', ['root']),
+      cls('child', 'Child', ['vault', 'public']),
+      cls('public', 'Public'),
+    ];
+    final protectedNotes = [
+      note('vault-note', 'vault'),
+      note('child-note', 'child'),
+      note('public-note', 'public'),
+    ];
+
+    GraphData protectedGraph(GraphProtectionFilter protection) =>
+        GraphBuilder.build(
+            classes: protectedClasses,
+            notes: protectedNotes,
+            links: const [],
+            mode: GraphMode.structure,
+            filter: GraphFilter(protection: protection),
+            now: now);
+
+    final protected = protectedGraph(GraphProtectionFilter.protectedOnly);
+    expect(
+      protected.nodes.where((n) => !n.isClass).map((n) => n.noteId),
+      unorderedEquals(['vault-note', 'child-note']),
+    );
+    expect(protected.index.containsKey('c:vault'), isTrue);
+    expect(protected.index.containsKey('c:child'), isTrue);
+    expect(protected.index.containsKey('c:public'), isFalse);
+
+    final ordinary = protectedGraph(GraphProtectionFilter.unprotectedOnly);
+    expect(
+      ordinary.nodes.where((n) => !n.isClass).map((n) => n.noteId),
+      ['public-note'],
+    );
+    expect(ordinary.index.containsKey('c:root'), isTrue);
+    expect(ordinary.index.containsKey('c:vault'), isFalse);
   });
 
   test('links mode keeps only linked notes and their classes', () {

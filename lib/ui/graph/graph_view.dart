@@ -515,6 +515,21 @@ class _GraphViewState extends State<GraphView>
                         onTap: () => update(f.copyWith(clearDateRange: true)),
                       ),
                   ]),
+                  caption('ЗАЩИЩЁННОСТЬ'),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final option in GraphProtectionFilter.values)
+                      FilterChip(
+                        showCheckmark: false,
+                        label: Text(switch (option) {
+                          GraphProtectionFilter.all => 'Все',
+                          GraphProtectionFilter.protectedOnly => 'Защищённые',
+                          GraphProtectionFilter.unprotectedOnly => 'Без защиты',
+                        }),
+                        selected: f.protection == option,
+                        onSelected: (_) =>
+                            update(f.copyWith(protection: option)),
+                      ),
+                  ]),
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,

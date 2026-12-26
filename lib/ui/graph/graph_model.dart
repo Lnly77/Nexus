@@ -85,12 +85,15 @@ class GraphDateRange {
   }
 }
 
+enum GraphProtectionFilter { all, protectedOnly, unprotectedOnly }
+
 class GraphFilter {
   const GraphFilter(
       {this.kinds = const {},
       this.rootClassIds = const {},
       this.statuses = const {},
       this.dateRange,
+      this.protection = GraphProtectionFilter.all,
       this.hideDone = false});
 
   /// Empty means all.
@@ -98,6 +101,7 @@ class GraphFilter {
   final Set<String> rootClassIds;
   final Set<String> statuses;
   final GraphDateRange? dateRange;
+  final GraphProtectionFilter protection;
   final bool hideDone;
 
   bool get isEmpty =>
@@ -105,6 +109,7 @@ class GraphFilter {
       rootClassIds.isEmpty &&
       statuses.isEmpty &&
       dateRange == null &&
+      protection == GraphProtectionFilter.all &&
       !hideDone;
 
   GraphFilter copyWith(
@@ -113,12 +118,14 @@ class GraphFilter {
           Set<String>? statuses,
           GraphDateRange? dateRange,
           bool clearDateRange = false,
+          GraphProtectionFilter? protection,
           bool? hideDone}) =>
       GraphFilter(
         kinds: kinds ?? this.kinds,
         rootClassIds: rootClassIds ?? this.rootClassIds,
         statuses: statuses ?? this.statuses,
         dateRange: clearDateRange ? null : dateRange ?? this.dateRange,
+        protection: protection ?? this.protection,
         hideDone: hideDone ?? this.hideDone,
       );
 }
@@ -180,6 +187,27 @@ class GraphBuilder {
   }) {
     final byId = {for (final c in classes) c.id: c};
     final order = {for (var i = 0; i < classes.length; i++) classes[i].id: i};
+    final protectionCache = <String, bool>{};
+
+    bool isProtectedClass(String id) => protectionCache.putIfAbsent(id, () {
+          final visited = <String>{};
+          final pending = <String>[id];
+          while (pending.isNotEmpty) {
+            final current = pending.removeLast();
+            if (!visited.add(current)) continue;
+            final currentClass = byId[current];
+            if (currentClass == null) continue;
+            if (currentClass.encrypted) return true;
+            pending.addAll(currentClass.parentIds);
+          }
+          return false;
+        });
+
+    bool matchesProtection(bool isProtected) => switch (filter.protection) {
+          GraphProtectionFilter.all => true,
+          GraphProtectionFilter.protectedOnly => isProtected,
+          GraphProtectionFilter.unprotectedOnly => !isProtected,
+        };
 
     // the root of every class: follow the main parent up
     String rootOf(String id) {
@@ -214,6 +242,10 @@ class GraphBuilder {
       final dateRange = filter.dateRange;
       if (dateRange != null && !dateRange.contains(n.eventAt ?? n.createdAt))
         continue;
+      if (filter.protection != GraphProtectionFilter.all) {
+        final noteClasses = {...n.classIds, if (p != null) p};
+        if (!matchesProtection(noteClasses.any(isProtectedClass))) continue;
+      }
       if (filter.hideDone && NoteStatus.isFinished(n.status)) continue;
       if (mode == GraphMode.status && !NoteKinds.byId(n.kind).hasStatus)
         continue;
@@ -260,6 +292,8 @@ class GraphBuilder {
         if (mode == GraphMode.links && !needed.contains(c.id)) continue;
         if (filter.rootClassIds.isNotEmpty &&
             !filter.rootClassIds.contains(rootOf(c.id))) continue;
+        if (filter.protection != GraphProtectionFilter.all &&
+            !matchesProtection(isProtectedClass(c.id))) continue;
         addNode(GNode(
           key: 'c:${c.id}',
           isClass: true,
