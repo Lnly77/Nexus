@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../data/models.dart';
 import '../../domain/note_kinds.dart';
+import '../format.dart';
 import '../note_kind_icons.dart';
 import '../theme.dart';
 import 'graph_layout.dart';
@@ -480,6 +481,38 @@ class _GraphViewState extends State<GraphView>
                         selected: f.statuses.contains(status),
                         onSelected: (v) => update(f.copyWith(
                             statuses: {...f.statuses}..toggle(status, v))),
+                      ),
+                  ]),
+                  caption('ДАТА'),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    AppButton(
+                      label: f.dateRange == null
+                          ? 'Выбрать период'
+                          : '${fmtDay(f.dateRange!.start)} — ${fmtDay(f.dateRange!.end)}',
+                      style: AppButtonStyle.tonal,
+                      onTap: () async {
+                        final current = f.dateRange;
+                        final range = await showDateRangePicker(
+                          context: context,
+                          firstDate: DateTime(1900),
+                          lastDate: DateTime(2200),
+                          initialDateRange: current == null
+                              ? null
+                              : DateTimeRange(
+                                  start: current.start, end: current.end),
+                        );
+                        if (range != null) {
+                          update(f.copyWith(
+                              dateRange:
+                                  GraphDateRange(range.start, range.end)));
+                        }
+                      },
+                    ),
+                    if (f.dateRange != null)
+                      AppButton(
+                        label: 'Сбросить даты',
+                        style: AppButtonStyle.ghost,
+                        onTap: () => update(f.copyWith(clearDateRange: true)),
                       ),
                   ]),
                   const SizedBox(height: 8),

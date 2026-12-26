@@ -4,6 +4,11 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. Date range filter on the graph
+
+- Choose an inclusive calendar date range; notes are matched by event date, or creation date when no event date is set.
+- Added a graph model test for a one-day range.
+
 ## 2026-12-26. Status filters on the graph
 
 - The graph filter sheet can show notes by status. Status filters ignore note types that do not have a status.

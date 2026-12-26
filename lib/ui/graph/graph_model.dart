@@ -71,31 +71,54 @@ class GEdge {
   final String? linkKind;
 }
 
+class GraphDateRange {
+  const GraphDateRange(this.start, this.end);
+
+  final DateTime start;
+  final DateTime end;
+
+  bool contains(DateTime value) {
+    final date = DateTime(value.year, value.month, value.day);
+    final first = DateTime(start.year, start.month, start.day);
+    final last = DateTime(end.year, end.month, end.day);
+    return !date.isBefore(first) && !date.isAfter(last);
+  }
+}
+
 class GraphFilter {
   const GraphFilter(
       {this.kinds = const {},
       this.rootClassIds = const {},
       this.statuses = const {},
+      this.dateRange,
       this.hideDone = false});
 
   /// Empty means all.
   final Set<String> kinds;
   final Set<String> rootClassIds;
   final Set<String> statuses;
+  final GraphDateRange? dateRange;
   final bool hideDone;
 
   bool get isEmpty =>
-      kinds.isEmpty && rootClassIds.isEmpty && statuses.isEmpty && !hideDone;
+      kinds.isEmpty &&
+      rootClassIds.isEmpty &&
+      statuses.isEmpty &&
+      dateRange == null &&
+      !hideDone;
 
   GraphFilter copyWith(
           {Set<String>? kinds,
           Set<String>? rootClassIds,
           Set<String>? statuses,
+          GraphDateRange? dateRange,
+          bool clearDateRange = false,
           bool? hideDone}) =>
       GraphFilter(
         kinds: kinds ?? this.kinds,
         rootClassIds: rootClassIds ?? this.rootClassIds,
         statuses: statuses ?? this.statuses,
+        dateRange: clearDateRange ? null : dateRange ?? this.dateRange,
         hideDone: hideDone ?? this.hideDone,
       );
 }
@@ -188,6 +211,9 @@ class GraphBuilder {
       if (filter.statuses.isNotEmpty &&
           (!NoteKinds.byId(n.kind).hasStatus ||
               !filter.statuses.contains(n.status))) continue;
+      final dateRange = filter.dateRange;
+      if (dateRange != null && !dateRange.contains(n.eventAt ?? n.createdAt))
+        continue;
       if (filter.hideDone && NoteStatus.isFinished(n.status)) continue;
       if (mode == GraphMode.status && !NoteKinds.byId(n.kind).hasStatus)
         continue;

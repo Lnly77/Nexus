@@ -81,6 +81,22 @@ void main() {
     );
   });
 
+  test('date range includes both calendar days and uses event date first', () {
+    final g = build(
+      GraphMode.structure,
+      GraphFilter(
+        dateRange: GraphDateRange(
+          DateTime(2026, 12, 1),
+          DateTime(2026, 12, 1),
+        ),
+      ),
+    );
+    expect(
+      g.nodes.where((n) => !n.isClass).map((n) => n.noteId),
+      unorderedEquals(['n1', 'n2', 'n4']),
+    );
+  });
+
   test('links mode keeps only linked notes and their classes', () {
     final g = build(GraphMode.links);
     expect(g.nodes.where((n) => !n.isClass).map((n) => n.noteId),
