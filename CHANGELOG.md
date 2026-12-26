@@ -4,6 +4,11 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. Inertial graph gestures
+
+- Added frame-rate-independent pan inertia to the graph; pinch gestures and system reduce-motion disable the fling.
+- Added physics coverage for frame-rate independence and deceleration.
+
 ## 2026-12-26. Versioned MCP tool contract
 
 - The MCP initialize response advertises tool contract version `1.0.0`.

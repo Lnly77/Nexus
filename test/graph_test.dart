@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexus/data/models.dart';
 import 'package:nexus/domain/note_kinds.dart';
 import 'package:nexus/ui/graph/graph_layout.dart';
+import 'package:nexus/ui/graph/graph_inertia.dart';
 import 'package:nexus/ui/graph/graph_model.dart';
 
 NoteClass cls(String id, String name, [List<String> parents = const []]) =>
@@ -29,6 +30,26 @@ Note note(String id, String cid,
     );
 
 void main() {
+  test('graph inertia is frame-rate independent and slows to a stop', () {
+    const initial = Offset(1200, -600);
+    final oneFrame =
+        GraphInertia.displacement(initial, const Duration(microseconds: 16667));
+    final twoFrames =
+        GraphInertia.displacement(initial, const Duration(microseconds: 8333)) +
+            GraphInertia.displacement(
+                GraphInertia.decay(initial, const Duration(microseconds: 8333)),
+                const Duration(microseconds: 8333));
+    expect((oneFrame - twoFrames).distance, lessThan(.01));
+    expect(
+      GraphInertia.decay(initial, const Duration(milliseconds: 200)).distance,
+      lessThan(initial.distance),
+    );
+    expect(
+      GraphInertia.decay(initial, const Duration(seconds: 2)),
+      Offset.zero,
+    );
+  });
+
   final classes = [
     cls('a', 'A'),
     cls('b', 'B', ['a']),

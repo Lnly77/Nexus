@@ -13,6 +13,7 @@ import '../format.dart';
 import '../note_kind_icons.dart';
 import '../theme.dart';
 import 'graph_layout.dart';
+import 'graph_inertia.dart';
 import 'graph_model.dart';
 
 /// The practical view of the vault: classes, subclasses and notes as a graph,
@@ -59,8 +60,11 @@ class _GraphViewState extends State<GraphView>
   double _scale = 1, _startScale = 1;
   Offset _offset = Offset.zero, _focalStart = Offset.zero;
   Offset _startOffset = Offset.zero;
+  Offset _velocity = Offset.zero;
+  Duration _lastInertiaTick = Duration.zero;
   Size _size = Size.zero;
   bool _fitPending = true;
+  bool _didPinch = false;
   Set<int> _path = const {};
   List<int> _pathList = const [];
 
@@ -111,7 +115,14 @@ class _GraphViewState extends State<GraphView>
     _repaint.value++;
   }
 
-  void _onTick(Duration _) {
+  void _onTick(Duration elapsed) {
+    final inertiaElapsed = elapsed - _lastInertiaTick;
+    _lastInertiaTick = elapsed;
+    if (_velocity != Offset.zero) {
+      _offset += GraphInertia.displacement(_velocity, inertiaElapsed);
+      _velocity = GraphInertia.decay(_velocity, inertiaElapsed);
+      _repaint.value++;
+    }
     if (!_layout.settled) {
       _layout.step();
       if (_data.nodes.length < 500 && _layout.alpha > .3) _layout.step();
@@ -163,6 +174,8 @@ class _GraphViewState extends State<GraphView>
   // ---------------------------------------------------------------- input
 
   void _onScaleStart(ScaleStartDetails d) {
+    _velocity = Offset.zero;
+    _didPinch = false;
     _startScale = _scale;
     _startOffset = _offset;
     _focalStart = d.localFocalPoint;
@@ -170,12 +183,22 @@ class _GraphViewState extends State<GraphView>
   }
 
   void _onScaleUpdate(ScaleUpdateDetails d) {
+    if (d.pointerCount > 1) _didPinch = true;
     final c = Offset(_size.width / 2, _size.height / 2);
     final ns = (_startScale * d.scale).clamp(.06, 4.0).toDouble();
     final world = (_focalStart - c - _startOffset) / _startScale;
     _scale = ns;
     _offset = d.localFocalPoint - c - world * ns;
     _repaint.value++;
+  }
+
+  void _onScaleEnd(ScaleEndDetails d) {
+    if (_didPinch || MediaQuery.of(context).disableAnimations) return;
+    final velocity = d.velocity.pixelsPerSecond;
+    _velocity = Offset(
+      velocity.dx.clamp(-2400.0, 2400.0).toDouble(),
+      velocity.dy.clamp(-2400.0, 2400.0).toDouble(),
+    );
   }
 
   void _onWheel(PointerSignalEvent e) {
@@ -239,6 +262,7 @@ class _GraphViewState extends State<GraphView>
                   behavior: HitTestBehavior.opaque,
                   onScaleStart: _onScaleStart,
                   onScaleUpdate: _onScaleUpdate,
+                  onScaleEnd: _onScaleEnd,
                   onTapUp: _onTap,
                   onLongPressStart: _onLongPress,
                   child: CustomPaint(

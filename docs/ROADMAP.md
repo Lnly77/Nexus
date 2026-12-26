@@ -169,7 +169,7 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
   - [x] ~~One set of durations and curves (`Motion` in `lib/ui/theme.dart`)~~
   - [x] ~~Respect the system "reduce motion" setting (taps, appearing, screen transitions)~~
   - [x] ~~Graph: nodes glide to new places when the mode or filter changes, the map grows smoothly~~
-  - [ ] Gestures with inertia on the graph
+  - [x] ~~Gestures with inertia on the graph (frame-rate independent; respects reduce motion)~~
   - [ ] Shared-element transitions (a node on the map → a note)
   - [ ] Animation of inserting, removing and reordering in lists
   - [ ] Check 60 and 120 fps on a real phone
