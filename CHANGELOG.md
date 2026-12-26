@@ -4,6 +4,11 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. Status filters on the graph
+
+- The graph filter sheet can show notes by status. Status filters ignore note types that do not have a status.
+- Added model tests for a single status and multiple selected statuses.
+
 ## 2026-12-05. Smart search, batch operations, snapshots
 
 Not compiled and not run.

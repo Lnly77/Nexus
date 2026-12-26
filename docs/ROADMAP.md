@@ -64,7 +64,7 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
   - [x] ~~Edges with different meanings: class → subclass, extra parent, note in its class, in an extra class, link between notes (`[[…]]`, depends, part, source); different styles and a hint in the filter sheet~~
   - [~] Layout: force-directed (stable, nodes do not jump when a note is added) is done; hierarchical and collapsing crowded places into meta-nodes are next
   - [x] ~~Modes: structure, links, time (notes by date on class lanes), statuses (columns: open, in progress, waiting, done, cancelled); nodes glide to new places when the mode changes~~
-  - [~] Filters: type, class and "hide done" are done; status, date and protected come later
+  - [~] Filters: type, class, status and "hide done" are done; date and protected come later
   - [x] ~~Tracing links: tap a node to light up its neighbours, long-press another node to see the shortest path; the node card shows links and backlinks~~
   - [~] Levels of detail: labels appear by zoom; class meta-nodes from afar come later
   - [ ] Editing on the graph: create a link by dragging, move a note to another class, merge

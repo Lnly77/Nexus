@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexus/data/models.dart';
+import 'package:nexus/domain/note_kinds.dart';
 import 'package:nexus/ui/graph/graph_layout.dart';
 import 'package:nexus/ui/graph/graph_model.dart';
 
@@ -65,6 +66,19 @@ void main() {
     final noDone =
         build(GraphMode.structure, const GraphFilter(hideDone: true));
     expect(noDone.index.containsKey('n:n4'), isFalse);
+  });
+
+  test('status filters select only matching status-capable notes', () {
+    final done = build(
+        GraphMode.structure, const GraphFilter(statuses: {NoteStatus.done}));
+    expect(done.nodes.where((n) => !n.isClass).map((n) => n.noteId), ['n4']);
+
+    final active = build(GraphMode.structure,
+        const GraphFilter(statuses: {NoteStatus.open, NoteStatus.waiting}));
+    expect(
+      active.nodes.where((n) => !n.isClass).map((n) => n.noteId),
+      unorderedEquals(['n1']),
+    );
   });
 
   test('links mode keeps only linked notes and their classes', () {

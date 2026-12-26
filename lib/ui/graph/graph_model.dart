@@ -75,20 +75,27 @@ class GraphFilter {
   const GraphFilter(
       {this.kinds = const {},
       this.rootClassIds = const {},
+      this.statuses = const {},
       this.hideDone = false});
 
   /// Empty means all.
   final Set<String> kinds;
   final Set<String> rootClassIds;
+  final Set<String> statuses;
   final bool hideDone;
 
-  bool get isEmpty => kinds.isEmpty && rootClassIds.isEmpty && !hideDone;
+  bool get isEmpty =>
+      kinds.isEmpty && rootClassIds.isEmpty && statuses.isEmpty && !hideDone;
 
   GraphFilter copyWith(
-          {Set<String>? kinds, Set<String>? rootClassIds, bool? hideDone}) =>
+          {Set<String>? kinds,
+          Set<String>? rootClassIds,
+          Set<String>? statuses,
+          bool? hideDone}) =>
       GraphFilter(
         kinds: kinds ?? this.kinds,
         rootClassIds: rootClassIds ?? this.rootClassIds,
+        statuses: statuses ?? this.statuses,
         hideDone: hideDone ?? this.hideDone,
       );
 }
@@ -178,6 +185,9 @@ class GraphBuilder {
       final p = n.primaryClassId;
       if (filter.rootClassIds.isNotEmpty &&
           (p == null || !filter.rootClassIds.contains(rootOf(p)))) continue;
+      if (filter.statuses.isNotEmpty &&
+          (!NoteKinds.byId(n.kind).hasStatus ||
+              !filter.statuses.contains(n.status))) continue;
       if (filter.hideDone && NoteStatus.isFinished(n.status)) continue;
       if (mode == GraphMode.status && !NoteKinds.byId(n.kind).hasStatus)
         continue;

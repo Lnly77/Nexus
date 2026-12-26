@@ -471,6 +471,17 @@ class _GraphViewState extends State<GraphView>
                             f.copyWith(kinds: {...f.kinds}..toggle(k, v))),
                       ),
                   ]),
+                  caption('СТАТУСЫ'),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final status in NoteStatus.all)
+                      FilterChip(
+                        showCheckmark: false,
+                        label: Text(NoteStatus.label(status)),
+                        selected: f.statuses.contains(status),
+                        onSelected: (v) => update(f.copyWith(
+                            statuses: {...f.statuses}..toggle(status, v))),
+                      ),
+                  ]),
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
