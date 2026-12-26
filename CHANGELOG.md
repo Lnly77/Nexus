@@ -4,6 +4,11 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. First-run onboarding
+
+- Added a dismissible three-step first-run guide in Russian, English and Polish; completion is persisted locally.
+- Material widgets now use the system locale for those languages. Most app-authored copy is still Russian.
+
 ## 2026-12-26. Nexus icon and splash
 
 - Replaced the stock Flutter launcher icons across Android, iOS, macOS and Windows with an original orbit-and-node mark matching the dark design system.

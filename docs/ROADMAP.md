@@ -173,8 +173,8 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
   - [ ] Shared-element transitions (a node on the map → a note)
   - [x] ~~Animation of inserting, removing and reordering search results in the list view~~
   - [ ] Check 60 and 120 fps on a real phone
-- [~] Design system v2: custom icon and splash are in place; onboarding remains
-- [ ] Localization: Russian, English, Polish *(proposed)*
+- [x] ~~Design system v2 onboarding~~ (first-run flow in Russian, English and Polish; completion is saved locally)
+- [~] Localization: Russian, English, Polish (system language and Flutter widgets plus onboarding are localized; most app copy is still Russian)
 - [~] Public repository (public), release builds (CI compile checks; Android signing needs owner setup), documentation site (Pages workflow added; Pages must be enabled)
 
 ## Part 9. Connecting an external AI
