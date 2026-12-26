@@ -4,7 +4,7 @@
 
 Nexus has no built-in AI with an API key that does things inside the app. Instead **your own** AI (for example Claude) connects to Nexus through the [MCP](https://modelcontextprotocol.io) protocol: on your request it searches the base, reads notes, proposes new ones and edits existing ones.
 
-This works on a computer: `bin/nexus_mcp.dart` opens the same database file as the app. A phone's database file is not reachable by other programs, so the AI connects to the desktop Nexus (sync moves data between devices).
+This works on a computer: `bin/nexus_mcp.dart` is an MCP stdio server and opens the same database file as the app. It does not listen on localhost or the network. A phone's database file is not reachable by other programs, so phone connectivity still needs automatic sync and a secure network transport.
 
 ## Access modes
 

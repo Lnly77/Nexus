@@ -179,9 +179,9 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
 
 ## Part 9. Connecting an external AI
 The idea: this is **not a built-in AI with an API key** that does things inside the app. It is a "door" for your own AI (for example Claude or any client that speaks the MCP protocol): on your request it connects to Nexus, searches the base, reads, adds, edits and writes notes.
-- [x] ~~A local Nexus MCP server over the database (stdio and localhost HTTP)~~ (`bin/nexus_mcp.dart`, stdio)
+- [~] Local Nexus MCP server over the database: stdio is implemented (`bin/nexus_mcp.dart`); localhost HTTP is not
 - [x] ~~Tools: search, read a note, list classes and types, create a note (type, class, fields, dates), edit, mark done, create and move a class, link notes, nearest events~~ (10 tools, see `docs/AI.md`)
-- [~] Permissions and safety: modes read, propose and write (read-only by default), access per class (`--classes`), protected classes closed; no token or rate limit needed while the client itself starts the server on this computer
+- [x] ~~Permissions and safety: read-only default, propose/write modes, class allowlist (`--classes`), protected classes never expose bodies or accept writes~~ (`test/ai_tools_test.dart`)
 - [x] ~~A log of the AI's actions (what it searched, what it changed, which client), an "edited by AI" mark on a note, and rollback (relies on the version history from Part 1)~~ (a log, an "edited by AI" mark on the card, undo of create, edit, done and link)
 - [x] ~~Proposals instead of writes: the AI puts edits into a "pending approval" inbox, you accept them in one tap~~ (propose mode, "Settings → AI" screen)
 - [~] Connecting from the phone: decided that the desktop app hosts the server plus sync (the first option); the server is ready, automatic sync between devices is needed (Part 6)

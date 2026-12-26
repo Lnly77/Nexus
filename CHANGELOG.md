@@ -4,6 +4,11 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. MCP scope and access controls
+
+- Corrected the roadmap to distinguish the implemented stdio server from the unimplemented HTTP transport.
+- Marked permission safeguards complete based on existing tests for read/propose/write modes, class scoping and protected notes.
+
 ## 2026-12-26. Documentation site
 
 - Added a Jekyll documentation landing page and a GitHub Pages build/deploy workflow. Pages must be enabled in repository settings before deployment can succeed.
