@@ -4,6 +4,11 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. Nexus icon and splash
+
+- Replaced the stock Flutter launcher icons across Android, iOS, macOS and Windows with an original orbit-and-node mark matching the dark design system.
+- Added matching Android and iOS launch screens; Linux windows use the bundled app icon.
+
 ## 2026-12-26. Platform CI dependencies
 
 - Updated the Android Gradle Plugin to the minimum required by current Flutter stable and added Linux `libsecret` build dependencies.
