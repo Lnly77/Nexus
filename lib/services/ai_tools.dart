@@ -65,6 +65,8 @@ class ToolSpec {
 }
 
 class AiTools {
+  static const contractVersion = '1.0.0';
+
   AiTools(this.repo, this.policy) {
     if (policy.allowedClassIds.isNotEmpty) {
       for (final id in policy.allowedClassIds) {

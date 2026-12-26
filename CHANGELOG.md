@@ -4,6 +4,11 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. Versioned MCP tool contract
+
+- The MCP initialize response advertises tool contract version `1.0.0`.
+- Added a compatibility test for the existing tools and their required inputs; documented the rules for future changes.
+
 ## 2026-12-26. Protection filter on the graph
 
 - Filter protected or unprotected classes and notes. Protection is inherited through any parent class.

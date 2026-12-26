@@ -48,6 +48,10 @@ You need Dart (it comes with Flutter) and the system SQLite library (on Windows 
 
 Example requests to the AI: "find everything about the intercom in Nexus", "add a task to call mom tomorrow at 9 in the Home class", "what is overdue?", "link the coursework note to the project".
 
+## Tool contract
+
+The MCP initialize response advertises Nexus tool contract version `1.0.0` at `capabilities.experimental.nexus.toolContractVersion`. The v1 compatibility test protects existing tool names, input properties and required arguments. Additive tools and optional properties may be introduced within v1; removing or changing an existing input requires a new major contract version.
+
 ## After changes
 
 The app re-reads the database when you come back to it. Reminders are re-planned on start and on changes made in the app.

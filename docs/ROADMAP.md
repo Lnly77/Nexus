@@ -186,7 +186,7 @@ The idea: this is **not a built-in AI with an API key** that does things inside 
 - [x] ~~Proposals instead of writes: the AI puts edits into a "pending approval" inbox, you accept them in one tap~~ (propose mode, "Settings → AI" screen)
 - [~] Connecting from the phone: decided that the desktop app hosts the server plus sync (the first option); the server is ready, automatic sync between devices is needed (Part 6)
 - [x] ~~A guide to connect (Claude Desktop and other clients) and example requests~~ (`docs/AI.md`)
-- [~] A stable tool contract: schema and tests (`test/ai_tools_test.dart`) exist, a contract version and backward compatibility are still to come
+- [x] ~~Stable tool contract: version 1.0.0 is advertised; compatibility tests preserve existing tool names, properties and required arguments~~
 
 ## Part 10. Optimization and performance
 - [ ] Profiling and budgets: cold start, opening screens, frames, memory, battery; reference bases of 1,000, 10,000 and 50,000 notes

@@ -93,7 +93,14 @@ void main(List<String> args) {
             'id': id,
             'result': {
               'protocolVersion': asked is String ? asked : '2024-11-05',
-              'capabilities': {'tools': <String, Object?>{}},
+              'capabilities': {
+                'tools': <String, Object?>{},
+                'experimental': {
+                  'nexus': {
+                    'toolContractVersion': AiTools.contractVersion,
+                  },
+                },
+              },
               'serverInfo': {'name': 'nexus', 'version': _version},
               'instructions':
                   'Nexus is the user\'s personal knowledge base. Search before you add. '
