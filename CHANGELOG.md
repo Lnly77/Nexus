@@ -4,6 +4,11 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. Animated list changes
+
+- Search results in the list view now animate insertion, removal and reordering.
+- Added a widget test for animated search-result updates.
+
 ## 2026-12-26. Inertial graph gestures
 
 - Added frame-rate-independent pan inertia to the graph; pinch gestures and system reduce-motion disable the fling.

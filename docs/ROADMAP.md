@@ -171,7 +171,7 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
   - [x] ~~Graph: nodes glide to new places when the mode or filter changes, the map grows smoothly~~
   - [x] ~~Gestures with inertia on the graph (frame-rate independent; respects reduce motion)~~
   - [ ] Shared-element transitions (a node on the map → a note)
-  - [ ] Animation of inserting, removing and reordering in lists
+  - [x] ~~Animation of inserting, removing and reordering search results in the list view~~
   - [ ] Check 60 and 120 fps on a real phone
 - [ ] Design system v2: icon, splash, onboarding (part of the Nexus rebrand)
 - [ ] Localization: Russian, English, Polish *(proposed)*

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import 'note_editor.dart';
+import 'theme.dart';
 
 /// Temporary list view. The galaxy view will replace it as the main screen,
 /// this list stays as the accessible fallback and the search results view.
@@ -16,6 +17,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  final _listKey = GlobalKey<AnimatedListState>();
   final _searchCtrl = TextEditingController();
   List<Note> _notes = const [];
   Map<String, NoteClass> _classes = const {};
@@ -33,10 +35,52 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _refresh() {
-    setState(() {
-      _classes = {for (final c in widget.repo.classes()) c.id: c};
-      _notes = widget.repo.smartSearch(_searchCtrl.text).notes;
-    });
+    final classes = {for (final c in widget.repo.classes()) c.id: c};
+    final nextNotes = widget.repo.smartSearch(_searchCtrl.text).notes;
+    final list = _listKey.currentState;
+    if (list == null) {
+      setState(() {
+        _classes = classes;
+        _notes = [...nextNotes];
+      });
+      return;
+    }
+
+    final nextIds = nextNotes.map((note) => note.id).toSet();
+    for (var i = _notes.length - 1; i >= 0; i--) {
+      if (nextIds.contains(_notes[i].id)) continue;
+      final removed = _notes.removeAt(i);
+      list.removeItem(
+        i,
+        (_, animation) => _animatedTile(removed, animation),
+        duration: Motion.base,
+      );
+    }
+
+    for (var i = 0; i < nextNotes.length; i++) {
+      final next = nextNotes[i];
+      if (i < _notes.length && _notes[i].id == next.id) {
+        _notes[i] = next;
+        continue;
+      }
+
+      final movedIndex = _notes.indexWhere((note) => note.id == next.id);
+      if (movedIndex >= 0) {
+        final moved = _notes.removeAt(movedIndex);
+        list.removeItem(
+          movedIndex,
+          (_, animation) => _animatedTile(moved, animation),
+          duration: Motion.base,
+        );
+        _notes.insert(i, next);
+        list.insertItem(i, duration: Motion.base);
+      } else {
+        _notes.insert(i, next);
+        list.insertItem(i, duration: Motion.base);
+      }
+    }
+
+    setState(() => _classes = classes);
   }
 
   Future<void> _openEditor([Note? note]) async {
@@ -138,13 +182,18 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           Expanded(
-            child: _notes.isEmpty
-                ? const Center(child: Text('Ничего не найдено'))
-                : ListView.separated(
-                    itemCount: _notes.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (_, i) => _noteTile(_notes[i]),
-                  ),
+            child: Stack(
+              children: [
+                AnimatedList(
+                  key: _listKey,
+                  initialItemCount: _notes.length,
+                  itemBuilder: (_, index, animation) =>
+                      _animatedTile(_notes[index], animation),
+                ),
+                if (_notes.isEmpty)
+                  const Center(child: Text('Ничего не найдено')),
+              ],
+            ),
           ),
         ],
       ),
@@ -154,6 +203,19 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  Widget _animatedTile(Note note, Animation<double> animation) =>
+      SizeTransition(
+        sizeFactor: animation,
+        alignment: Alignment.topCenter,
+        child: FadeTransition(
+          opacity: animation,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [_noteTile(note), const Divider(height: 1)],
+          ),
+        ),
+      );
 
   Widget _noteTile(Note note) {
     final primary = _classes[note.primaryClassId];
