@@ -19,7 +19,7 @@
 
 Нативные проекты добавлены в репозиторий. Уведомлений по расписанию нет (плагин их не поддерживает): пользуйся экраном «Скоро». Биометрия: Windows Hello работает через `local_auth`; на Linux защищённые заметки открыть нельзя (нет поддержки `local_auth`), поэтому защищённые классы там пока не используй.
 
-Для тестов и Linux-сборки установи `libsqlite3-dev`, `libgtk-3-dev`, `clang`, `cmake`, `ninja-build`, `pkg-config` и `liblzma-dev`.
+Для тестов и Linux-сборки установи `libsqlite3-dev`, `libsecret-1-dev`, `libgtk-3-dev`, `clang`, `cmake`, `ninja-build`, `pkg-config` и `liblzma-dev`.
 
 ## Проверки релизных сборок
 

@@ -4,6 +4,10 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. Platform CI dependencies
+
+- Updated the Android Gradle Plugin to the minimum required by current Flutter stable and added Linux `libsecret` build dependencies.
+
 ## 2026-12-26. MCP scope and access controls
 
 - Corrected the roadmap to distinguish the implemented stdio server from the unimplemented HTTP transport.

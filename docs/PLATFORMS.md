@@ -19,7 +19,7 @@ Scheduled reminders use inexact alarms (they can be late by a few minutes in bat
 
 Native runners are checked in. No scheduled notifications (the plugin does not support them): use the "Soon" screen. Biometrics: Windows Hello works through `local_auth`; on Linux protected notes cannot be opened (no `local_auth` support), so avoid protected classes there for now.
 
-For tests and Linux builds install `libsqlite3-dev`, `libgtk-3-dev`, `clang`, `cmake`, `ninja-build`, `pkg-config` and `liblzma-dev`.
+For tests and Linux builds install `libsqlite3-dev`, `libsecret-1-dev`, `libgtk-3-dev`, `clang`, `cmake`, `ninja-build`, `pkg-config` and `liblzma-dev`.
 
 ## Release-mode build checks
 
