@@ -4,6 +4,43 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-05. Smart search, batch operations, snapshots
+
+Not compiled and not run.
+
+- **Smart search.** The bar understands phrases ("tasks this week", "what I wrote about the intercom last month", "overdue", "birthdays in March") and operators (`тип:`, `класс:`, `статус:`, `до:`, `после:`, `с:`). Under the bar it shows how the query was read. If a phrase looks like a type but finds nothing, it is searched as plain text. Works on the map, in the list and for the AI. Rules in `docs/NOTE_TYPES.md`.
+- **Batch operations.** A long-press on a note in the class list starts selection: status, move to a class, archive, delete for several at once. Protected notes are skipped.
+- **Database snapshots.** A copy before a schema migration and dated copies before a folder or .ics import (the last three are kept).
+- Tests: `test/search_query_test.dart`, smart search and batch queries in `test/repository_test.dart`.
+
+## 2026-12-04. Animations and performance
+
+- The system "reduce motion" setting is respected: no movement on taps, appearing elements and screen transitions, only a gentle fade stays.
+- A light vibration when tapping buttons and chips.
+- Faster database use: class counters and dated notes (reminders, "Soon", AI) are read with their own queries instead of reading all notes; `synchronous = NORMAL` together with WAL speeds up writes.
+- Tests for the new queries.
+
+## 2026-12-04. Connecting an AI (MCP)
+
+Not compiled and not run. Details in `docs/AI.md`.
+
+- `bin/nexus_mcp.dart`: an MCP server over stdio. Your AI (Claude and other MCP clients) connects to the Nexus database on a computer, searches, reads, creates and edits notes. Ten tools: search, read, classes, types, upcoming, create and edit a note, done, create a class, link.
+- Modes: `read` (default), `propose` (changes wait for your decision in "Settings → AI"), `write` (at once, logged). Limiting by classes; protected classes are closed.
+- A log with the state before and undo; an "edited by AI" mark on the note card.
+- The database layer is now pure Dart (no Flutter plugins) and runs in WAL mode with a lock wait, so the app and the server can work at once; schema v4. The app re-reads the database when you return to it.
+- Tests: `test/ai_tools_test.dart`.
+
+## 2026-12-03. The link graph
+
+Not compiled and not run. Finished items are struck through in `docs/ROADMAP.md`.
+
+- The "Link graph" button in the top bar switches the cluster map to a graph: classes, subclasses and notes as nodes, links as edges. Node shape by type (circle, square for tasks, diamond for events), color by class, done items dim, overdue ones get a red ring.
+- Four modes: structure, links (only linked notes), time (notes by date on class lanes), statuses (columns by status). Nodes glide when the mode changes.
+- Tap a node: its neighbours light up and its card opens. Long-press another node: the shortest path between the two.
+- Filters by class and type, "hide done", a hint about edges. Search highlights matches on the graph too.
+- A stable force layout: old nodes stay put when notes are added. Repulsion uses a grid.
+- `allLinks()` in the database layer; model and layout tests (`test/graph_test.dart`).
+
 ## 2026-12-02. Note types, smart add, task lifecycle, diagrams
 
 All of it was written without Flutter at hand: **not compiled and not run**. Finished items are struck through in `docs/ROADMAP.md`.

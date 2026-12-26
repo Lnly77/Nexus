@@ -8,23 +8,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:second_brain/main.dart';
+import 'package:nexus/data/database.dart';
+import 'package:nexus/data/repository.dart';
+import 'package:nexus/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Nexus root builds with an in-memory repository',
+      (WidgetTester tester) async {
+    final database = AppDatabase.openInMemory();
+    addTearDown(database.close);
+    final repo = Repository(database)..seedIfEmpty();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(SecondBrainApp(repo: repo));
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(
+        find.byWidgetPredicate(
+            (widget) => widget is MaterialApp && widget.title == 'Nexus'),
+        findsOneWidget);
   });
 }

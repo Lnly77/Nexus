@@ -35,7 +35,7 @@ class _HomePageState extends State<HomePage> {
   void _refresh() {
     setState(() {
       _classes = {for (final c in widget.repo.classes()) c.id: c};
-      _notes = widget.repo.search(_searchCtrl.text);
+      _notes = widget.repo.smartSearch(_searchCtrl.text).notes;
     });
   }
 

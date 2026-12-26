@@ -18,14 +18,16 @@ subprojects {
 
 subprojects {
     afterEvaluate {
-        if (project.hasProperty("android")) {
-            val android = project.extensions.findByName("android")
-            if (android is com.android.build.gradle.BaseExtension) {
-                android.compileSdkVersion(36)
-            }
+        val android = extensions.findByName("android")
+        if (android != null) {
+            try {
+                val method = android.javaClass.getMethod("setCompileSdkVersion", Int::class.javaPrimitiveType)
+                method.invoke(android, 36)
+            } catch (_: Exception) {}
         }
     }
 }
+
 
 subprojects {
     project.evaluationDependsOn(":app")

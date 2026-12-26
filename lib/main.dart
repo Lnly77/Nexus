@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'data/database.dart';
+import 'data/db_location.dart';
 import 'data/repository.dart';
 import 'services/reminder_service.dart';
 import 'ui/galaxy_page.dart';
@@ -10,7 +10,7 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final database = await AppDatabase.open();
+  final database = await openAppDatabase();
   final repo = Repository(database)..seedIfEmpty();
   repo.archiveFinished();
   await ReminderService.instance.init(repo);

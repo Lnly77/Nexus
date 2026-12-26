@@ -26,7 +26,8 @@ class ReminderService {
   /// Bumped when a notification button changed a note, so open screens reload.
   final changes = ValueNotifier<int>(0);
 
-  bool get supported => Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
+  bool get supported =>
+      Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
 
   Future<void> init(Repository repo) async {
     if (!supported || _ready) return;
@@ -49,7 +50,8 @@ class ReminderService {
       // The app may have been started by a tap on a notification button.
       final launch = await _plugin.getNotificationAppLaunchDetails();
       final first = launch?.notificationResponse;
-      if (launch?.didNotificationLaunchApp == true && first != null) _onResponse(repo, first);
+      if (launch?.didNotificationLaunchApp == true && first != null)
+        _onResponse(repo, first);
     } catch (_) {
       _ready = false;
     }
@@ -75,12 +77,22 @@ class ReminderService {
   Future<bool> requestPermission() async {
     if (!_ready) return false;
     try {
-      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      if (android != null) return await android.requestNotificationsPermission() ?? false;
-      final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
-      if (ios != null) return await ios.requestPermissions(alert: true, badge: true, sound: true) ?? false;
-      final mac = _plugin.resolvePlatformSpecificImplementation<MacOSFlutterLocalNotificationsPlugin>();
-      if (mac != null) return await mac.requestPermissions(alert: true, badge: true, sound: true) ?? false;
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android != null)
+        return await android.requestNotificationsPermission() ?? false;
+      final ios = _plugin.resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin>();
+      if (ios != null)
+        return await ios.requestPermissions(
+                alert: true, badge: true, sound: true) ??
+            false;
+      final mac = _plugin.resolvePlatformSpecificImplementation<
+          MacOSFlutterLocalNotificationsPlugin>();
+      if (mac != null)
+        return await mac.requestPermissions(
+                alert: true, badge: true, sound: true) ??
+            false;
     } catch (_) {}
     return false;
   }
@@ -90,7 +102,7 @@ class ReminderService {
   Future<int> sync(Repository repo) async {
     if (!_ready) return 0;
     try {
-      final dated = repo.allNotes().where((n) => n.eventAt != null);
+      final dated = repo.datedNotes();
       final plan = ReminderPlanner.plan(
         notes: dated,
         leadFor: repo.effectiveLeadMinutes,
@@ -105,8 +117,10 @@ class ReminderService {
           importance: Importance.high,
           priority: Priority.high,
           actions: [
-            AndroidNotificationAction('done', 'Выполнено', showsUserInterface: true),
-            AndroidNotificationAction('snooze', 'Отложить на час', showsUserInterface: true),
+            AndroidNotificationAction('done', 'Выполнено',
+                showsUserInterface: true),
+            AndroidNotificationAction('snooze', 'Отложить на час',
+                showsUserInterface: true),
           ],
         ),
         iOS: DarwinNotificationDetails(),

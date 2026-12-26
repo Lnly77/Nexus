@@ -50,7 +50,7 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
   - [x] ~~Changing a note type without losing data~~
   - [ ] Undo and redo, autosave and drafts
   - [ ] Suggestions of related notes
-  - [ ] Batch operations: select several and change type, class, date, status, or move them
+  - [~] Batch operations: status, class, archive and delete for several notes (long-press in the class list); changing type and date is not there yet
   - [ ] Merging duplicates and splitting a note
   - [ ] A command palette for quick actions
 - [ ] Trash and soft delete to restore notes and classes *(proposed)*
@@ -59,18 +59,18 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
 - [x] ~~Repository tests (written, not run)~~ (written, not run)
 
 ## Part 2. The map (visualization of the brain)
-- [ ] **Full redesign: a practical graph instead of pretty clouds.** The main requirement: the map is useful first and beautiful second. It must let you trace logical links between notes, classes and subclasses.
-  - nodes: classes, subclasses and notes; shape and icon by note type, color by class, size by importance or number of links; task status visible at once (open, done, overdue)
-  - edges with different meanings: class → subclass, note membership, explicit links between notes, task dependencies, source and consequence, shared people, time; different line styles and a legend
-  - layout: force-directed and hierarchical; stability (nodes do not jump when a note is added); grouping by class; density limits and collapsing into meta-nodes so nothing piles up
-  - modes: structure (classes), links, time, statuses (what is open, what is done)
-  - filters and layers: type, class, status, date, protected; hide done
-  - tracing links: select a node and highlight its neighbours and the path to another node, a "linked to" panel, backlinks
-  - levels of detail: class meta-nodes from afar, notes with labels up close
-  - editing on the map: create a link by dragging, move a note to another class, merge
-  - search results are highlighted together with the path of links
-  - thousands of nodes at 60+ fps
-  - fate of the current cluster view (keep as a fallback or remove) *(author's decision)*
+- [~] **Full redesign: a practical graph instead of pretty clouds.** The main requirement: the map is useful first and beautiful second. The "Link graph" button in the top bar switches the cluster map to the graph (`lib/ui/graph/`).
+  - [x] ~~Nodes: classes, subclasses and notes; shape by type (circle, square for tasks and other notes with a status, diamond for events), color by class, size by number of notes and links; done items dim, overdue ones get a red ring~~
+  - [x] ~~Edges with different meanings: class → subclass, extra parent, note in its class, in an extra class, link between notes (`[[…]]`, depends, part, source); different styles and a hint in the filter sheet~~
+  - [~] Layout: force-directed (stable, nodes do not jump when a note is added) is done; hierarchical and collapsing crowded places into meta-nodes are next
+  - [x] ~~Modes: structure, links, time (notes by date on class lanes), statuses (columns: open, in progress, waiting, done, cancelled); nodes glide to new places when the mode changes~~
+  - [~] Filters: type, class and "hide done" are done; status, date and protected come later
+  - [x] ~~Tracing links: tap a node to light up its neighbours, long-press another node to see the shortest path; the node card shows links and backlinks~~
+  - [~] Levels of detail: labels appear by zoom; class meta-nodes from afar come later
+  - [ ] Editing on the graph: create a link by dragging, move a note to another class, merge
+  - [~] Search results are highlighted on the graph (the path of links to them comes later)
+  - [~] Thousands of nodes at 60+ fps: repulsion uses a grid, but speed has not been measured
+  - [~] Fate of the cluster view: both views stay for now, with a switch in the top bar *(author's decision)*
 - [~] **Diagrams for fitting note types** as a way to view a class: a "List / Diagrams" switch
   - [x] ~~A "List / Diagrams" switch on the class screen (class menu, class card on the map)~~
   - [x] ~~Tasks, goals, projects: statuses as a ring and "Done per week"~~
@@ -118,12 +118,14 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
 ## Part 4. Smart search and smart add
 - [x] Keyword search with FTS5: prefix match, diacritics
 - [x] ~~Morphology and typo tolerance for Russian and Polish (light stemmer plus edit distance, written)~~ (light stemmer and edit distance)
-- [ ] **Smart search** that understands a query in plain language, with filters:
-  - queries like "tasks this week", "what I wrote about the intercom last month", "unfinished for project X", "birthdays in March"
-  - explicit operators: `type:`, `class:`, `status:`, `before:`, `after:`, `with:` (person)
-  - instant results while typing, grouping by class and type, saved searches, query history
-  - ranking from keywords, meaning, class, type and freshness
-  - results are highlighted on the map together with the path of links
+- [~] **Smart search** that understands a query in plain language, with filters
+  - [x] ~~Phrases like "tasks this week", "what I wrote about the intercom last month", "overdue", "unfinished tasks", "birthdays in March"; the bar shows how the query was read~~
+  - [x] ~~Explicit operators: `тип:`, `класс:`, `статус:`, `до:`, `после:`, `с:` (person); quotes switch parsing off~~
+  - [x] ~~Instant results while typing; words match with their forms and typos~~
+  - [x] ~~Results are highlighted on the map and on the graph~~
+  - [ ] Grouping results by class and type, saved searches, query history
+  - [ ] Ranking from keywords, meaning, class, type and freshness
+  - [ ] The path of links to what was found on the map
 - [~] **Smart add.** The user writes the text, the system does the rest
   - [x] ~~Determines the type and class itself (from the words of existing notes and the class default type); 1 to 3 options, accept in one tap, manual choice stays~~ (rules and statistics, no model)
   - [ ] If there is no fitting subclass, offers to create one
@@ -148,7 +150,7 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
 - [ ] Builds for Windows, macOS, Linux, Android, iOS
 - [~] Sync between PC and phone: Syncthing or Git first, own server later *(proposed)* (folder export/import for Syncthing or a cloud folder, written)
 - [ ] Caching and moving embeddings with sync so weak devices do not recompute them *(proposed)*
-- [ ] Automatic local snapshots of the database before migrations and bulk imports *(proposed)*
+- [x] ~~Automatic local snapshots of the database before migrations and bulk imports~~ *(proposed)* (a `nexus.db.before-v4.bak` copy before a migration, dated copies before a folder or .ics import, the last three are kept)
 - [~] Conflict resolution (for now the newer copy wins; deletions are not synced)
 
 ## Part 7. Import and export *(proposed)*
@@ -159,33 +161,41 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
 
 ## Part 8. Design and release
 - [x] Design system v1: dark minimalism, tokens, buttons, chips, motion, page transitions (see `docs/DESIGN.md`)
-- [ ] **Animation redesign**: every user interaction with the app is accompanied by a smooth animation:
-  - press, hover, field focus, switches, chips, buttons
-  - gestures: drag, pinch, swipe, inertia
-  - opening and closing screens, panels and menus; shared-element transitions (a node on the map → a note)
-  - appearing, disappearing, reordering and changing data in lists and on the map
-  - one set of durations and curves, spring responses, staggered appearance
-  - respect the system "reduce motion" setting
-  - check 60 and 120 fps on a real phone
+- [~] **Animation redesign**: every user interaction with the app is accompanied by a smooth animation
+  - [x] ~~Press and hover on buttons, chips and icons (shrink with a spring back, highlight), a light vibration on tap~~
+  - [x] ~~Mode switches (the "List / Diagrams" view, graph modes): the pill glides to the new place~~
+  - [x] ~~Opening and closing screens, bottom sheets and the type picker; corner buttons slide in and out~~
+  - [x] ~~Staggered appearance of lists, chips and hints; diagrams draw themselves in~~
+  - [x] ~~One set of durations and curves (`Motion` in `lib/ui/theme.dart`)~~
+  - [x] ~~Respect the system "reduce motion" setting (taps, appearing, screen transitions)~~
+  - [x] ~~Graph: nodes glide to new places when the mode or filter changes, the map grows smoothly~~
+  - [ ] Gestures with inertia on the graph
+  - [ ] Shared-element transitions (a node on the map → a note)
+  - [ ] Animation of inserting, removing and reordering in lists
+  - [ ] Check 60 and 120 fps on a real phone
 - [ ] Design system v2: icon, splash, onboarding (part of the Nexus rebrand)
 - [ ] Localization: Russian, English, Polish *(proposed)*
 - [ ] Public repository, release builds, documentation site
 
 ## Part 9. Connecting an external AI
 The idea: this is **not a built-in AI with an API key** that does things inside the app. It is a "door" for your own AI (for example Claude or any client that speaks the MCP protocol): on your request it connects to Nexus, searches the base, reads, adds, edits and writes notes.
-- [ ] A local Nexus MCP server over the database (stdio and localhost HTTP)
-- [ ] Tools: search, read a note, list classes and types, create a note (type, class, fields, dates), edit, mark done, create and move a class, link notes, nearest events
-- [ ] Permissions and safety: connection by token and only from this device; read-only by default; access per class; protected classes stay closed until you allow them; confirmation for writes (or auto-write for chosen classes); rate limits
-- [ ] A log of the AI's actions (what it searched, what it changed, which client), an "edited by AI" mark on a note, and rollback (relies on the version history from Part 1)
-- [ ] Proposals instead of writes: the AI puts edits into a "pending approval" inbox, you accept them in one tap
-- [ ] Connecting from the phone: the desktop app hosts the server plus sync, or a secure tunnel *(author's decision)*
-- [ ] A guide to connect (Claude Desktop and other clients) and example requests
-- [ ] A stable tool contract: schema, version, tests
+- [x] ~~A local Nexus MCP server over the database (stdio and localhost HTTP)~~ (`bin/nexus_mcp.dart`, stdio)
+- [x] ~~Tools: search, read a note, list classes and types, create a note (type, class, fields, dates), edit, mark done, create and move a class, link notes, nearest events~~ (10 tools, see `docs/AI.md`)
+- [~] Permissions and safety: modes read, propose and write (read-only by default), access per class (`--classes`), protected classes closed; no token or rate limit needed while the client itself starts the server on this computer
+- [x] ~~A log of the AI's actions (what it searched, what it changed, which client), an "edited by AI" mark on a note, and rollback (relies on the version history from Part 1)~~ (a log, an "edited by AI" mark on the card, undo of create, edit, done and link)
+- [x] ~~Proposals instead of writes: the AI puts edits into a "pending approval" inbox, you accept them in one tap~~ (propose mode, "Settings → AI" screen)
+- [~] Connecting from the phone: decided that the desktop app hosts the server plus sync (the first option); the server is ready, automatic sync between devices is needed (Part 6)
+- [x] ~~A guide to connect (Claude Desktop and other clients) and example requests~~ (`docs/AI.md`)
+- [~] A stable tool contract: schema and tests (`test/ai_tools_test.dart`) exist, a contract version and backward compatibility are still to come
 
 ## Part 10. Optimization and performance
 - [ ] Profiling and budgets: cold start, opening screens, frames, memory, battery; reference bases of 1,000, 10,000 and 50,000 notes
 - [ ] The map updates in parts instead of being rebuilt entirely after every edit; layout off the UI thread
-- [ ] Database: indexes for the real queries, paged and lazy loading instead of reading all notes, caches, batch writes, maintenance of the database file
+- [~] Database
+  - [x] ~~Indexes for the common queries (schema v3), batch writes in one transaction, WAL mode~~
+  - [x] ~~Class counters, dated notes and links are read with their own queries instead of reading every note~~
+  - [ ] Paged and lazy loading instead of reading all notes for the map and the graph
+  - [ ] Caches and maintenance of the database file
 - [ ] Rendering: levels of detail, culling what is not visible, batched drawing, text cache, fewer allocations per frame, power saving when idle
 - [ ] Search: incremental index, heavy work in the background, a limit on typo search
 - [ ] Size and startup: fonts, dependencies, APK size

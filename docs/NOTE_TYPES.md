@@ -31,6 +31,19 @@ The "+" button on the map opens a one-line quick capture. Type a thought and the
 
 The class comes from the words of the notes you already have. If nothing fits, the note goes to "Входящие" (Inbox). All of it is rules and statistics on your device, there is no model and no network.
 
+## Smart search
+
+The search bar understands plain phrases and shows how it read them:
+
+- `задачи на этой неделе` ("tasks this week") → type task and the week
+- `что я записал про домофон в прошлом месяце` ("what I wrote about the intercom last month") → the word and last month
+- `просроченные задачи` (overdue), `невыполненные задачи` (not done), `выполненное` (done)
+- `дни рождения в марте` ("birthdays in March") → notes with a date in March (repeating ones too)
+- operators: `тип:расход`, `класс:Дом`, `статус:открыто`, `до:2026-12-31`, `после:01.12`, `с:Марек`
+- quotes switch parsing off: `"задачи на неделе"` is searched as text
+
+If a phrase looks like a type but finds nothing, it is searched as plain text. Words are matched with their forms and typos.
+
 ## Diagrams
 
 Open a class (class card on the map, or "List and diagrams" in the class menu). A switch at the top flips between the list and the diagrams. What is drawn depends on the types in the class:

@@ -30,11 +30,9 @@ class _ClassesPageState extends State<ClassesPage> {
 
   void _load() {
     _classes = widget.repo.classes();
-    _counts.clear();
-    for (final n in widget.repo.allNotes()) {
-      final id = n.primaryClassId;
-      if (id != null) _counts[id] = (_counts[id] ?? 0) + 1;
-    }
+    _counts
+      ..clear()
+      ..addAll(widget.repo.primaryCounts());
   }
 
   void _refresh() => setState(_load);
@@ -78,10 +76,16 @@ class _ClassesPageState extends State<ClassesPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(title),
-        content: TextField(controller: ctrl, autofocus: true, decoration: const InputDecoration(labelText: 'Название')),
+        content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Название')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Готово')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+              child: const Text('Готово')),
         ],
       ),
     );
@@ -120,14 +124,19 @@ class _ClassesPageState extends State<ClassesPage> {
                       showCheckmark: false,
                       label: Text(o.name),
                       selected: chosen.contains(o.id),
-                      onSelected: (v) => set(() => v ? chosen.add(o.id) : chosen.remove(o.id)),
+                      onSelected: (v) =>
+                          set(() => v ? chosen.add(o.id) : chosen.remove(o.id)),
                     ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Готово')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Отмена')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Готово')),
           ],
         ),
       ),
@@ -148,13 +157,20 @@ class _ClassesPageState extends State<ClassesPage> {
       widget.repo.setClassEncrypted(c.id, true);
       _toast('Защиту не снять без отпечатка или PIN');
     } else {
-      _toast(on ? 'Класс защищён, зашифровано заметок: $n' : 'Защита снята, расшифровано заметок: $n');
+      _toast(on
+          ? 'Класс защищён, зашифровано заметок: $n'
+          : 'Защита снята, расшифровано заметок: $n');
     }
     _refresh();
   }
 
   Future<void> _lead(NoteClass c) async {
-    const options = {10080: 'за неделю', 1440: 'за день', 60: 'за час', 0: 'в момент'};
+    const options = {
+      10080: 'за неделю',
+      1440: 'за день',
+      60: 'за час',
+      0: 'в момент'
+    };
     final chosen = {...?c.leadMinutes};
     var inherit = c.leadMinutes == null;
     final ok = await showDialog<bool>(
@@ -166,7 +182,10 @@ class _ClassesPageState extends State<ClassesPage> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              ChoiceChip(label: const Text('как у родителя'), selected: inherit, onSelected: (_) => set(() => inherit = true)),
+              ChoiceChip(
+                  label: const Text('как у родителя'),
+                  selected: inherit,
+                  onSelected: (_) => set(() => inherit = true)),
               for (final e in options.entries)
                 FilterChip(
                   showCheckmark: false,
@@ -180,14 +199,19 @@ class _ClassesPageState extends State<ClassesPage> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Готово')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Отмена')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Готово')),
           ],
         ),
       ),
     );
     if (ok != true) return;
-    widget.repo.setClassLeadMinutes(c.id, inherit ? null : (chosen.toList()..sort((a, b) => b.compareTo(a))));
+    widget.repo.setClassLeadMinutes(c.id,
+        inherit ? null : (chosen.toList()..sort((a, b) => b.compareTo(a))));
     _refresh();
   }
 
@@ -205,7 +229,10 @@ class _ClassesPageState extends State<ClassesPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  ChoiceChip(label: const Text('как обычно'), selected: chosen == null, onSelected: (_) => set(() => chosen = null)),
+                  ChoiceChip(
+                      label: const Text('как обычно'),
+                      selected: chosen == null,
+                      onSelected: (_) => set(() => chosen = null)),
                   for (final k in NoteKinds.all)
                     ChoiceChip(
                       avatar: Icon(NoteKindIcons.of(k.id), size: 16),
@@ -218,8 +245,12 @@ class _ClassesPageState extends State<ClassesPage> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Готово')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Отмена')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Готово')),
           ],
         ),
       ),
@@ -239,8 +270,12 @@ class _ClassesPageState extends State<ClassesPage> {
           'а если родителя нет, останутся без класса рядом с ядром.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Удалить')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Отмена')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Удалить')),
         ],
       ),
     );
@@ -258,7 +293,8 @@ class _ClassesPageState extends State<ClassesPage> {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 10),
-            child: AppButton(label: 'Новый', icon: Icons.add_rounded, onTap: _create),
+            child: AppButton(
+                label: 'Новый', icon: Icons.add_rounded, onTap: _create),
           ),
         ],
       ),
@@ -277,7 +313,9 @@ class _ClassesPageState extends State<ClassesPage> {
   }
 
   Widget _row(NoteClass c, int depth) {
-    final extra = c.parentIds.length > 1 ? ' · ещё в: ${c.parentIds.skip(1).map((p) => _classes.where((x) => x.id == p).firstOrNull?.name ?? '').join(', ')}' : '';
+    final extra = c.parentIds.length > 1
+        ? ' · ещё в: ${c.parentIds.skip(1).map((p) => _classes.where((x) => x.id == p).firstOrNull?.name ?? '').join(', ')}'
+        : '';
     return Container(
       margin: EdgeInsets.only(left: depth * 18.0, bottom: 8),
       padding: const EdgeInsets.only(left: 16, right: 4),
@@ -296,21 +334,30 @@ class _ClassesPageState extends State<ClassesPage> {
                 children: [
                   Row(
                     children: [
-                      Flexible(child: Text(c.name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600))),
+                      Flexible(
+                          child: Text(c.name,
+                              style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w600))),
                       if (c.encrypted) ...const [
                         SizedBox(width: 8),
-                        Icon(Icons.lock_outline_rounded, size: 14, color: AppColors.textDim),
+                        Icon(Icons.lock_outline_rounded,
+                            size: 14, color: AppColors.textDim),
                       ],
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text('заметок: ${_counts[c.id] ?? 0}${c.defaultKind == null ? '' : ' · тип: ${NoteKinds.byId(c.defaultKind!).name}'}$extra', style: const TextStyle(fontSize: 12.5, color: AppColors.textDim)),
+                  Text(
+                      'заметок: ${_counts[c.id] ?? 0}${c.defaultKind == null ? '' : ' · тип: ${NoteKinds.byId(c.defaultKind!).name}'}$extra',
+                      style: const TextStyle(
+                          fontSize: 12.5, color: AppColors.textDim)),
                 ],
               ),
             ),
           ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_horiz_rounded, color: AppColors.textDim),
+            icon:
+                const Icon(Icons.more_horiz_rounded, color: AppColors.textDim),
             onSelected: (v) {
               switch (v) {
                 case 'rename':
@@ -325,19 +372,29 @@ class _ClassesPageState extends State<ClassesPage> {
                   _defaultKind(c);
                 case 'data':
                   Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: (_) => ClassDataPage(repo: widget.repo, classId: c.id)))
+                      .push(MaterialPageRoute<void>(
+                          builder: (_) =>
+                              ClassDataPage(repo: widget.repo, classId: c.id)))
                       .then((_) => _refresh());
                 case 'delete':
                   _delete(c);
               }
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(value: 'rename', child: Text('Переименовать')),
-              const PopupMenuItem(value: 'parents', child: Text('Куда входит…')),
-              PopupMenuItem(value: 'protect', child: Text(c.encrypted ? 'Снять защиту' : 'Защитить (шифрование)')),
-              const PopupMenuItem(value: 'lead', child: Text('Напоминания по умолчанию…')),
-              const PopupMenuItem(value: 'kind', child: Text('Тип заметок по умолчанию…')),
-              const PopupMenuItem(value: 'data', child: Text('Список и диаграммы')),
+              const PopupMenuItem(
+                  value: 'rename', child: Text('Переименовать')),
+              const PopupMenuItem(
+                  value: 'parents', child: Text('Куда входит…')),
+              PopupMenuItem(
+                  value: 'protect',
+                  child: Text(
+                      c.encrypted ? 'Снять защиту' : 'Защитить (шифрование)')),
+              const PopupMenuItem(
+                  value: 'lead', child: Text('Напоминания по умолчанию…')),
+              const PopupMenuItem(
+                  value: 'kind', child: Text('Тип заметок по умолчанию…')),
+              const PopupMenuItem(
+                  value: 'data', child: Text('Список и диаграммы')),
               const PopupMenuItem(value: 'delete', child: Text('Удалить')),
             ],
           ),

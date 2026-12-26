@@ -16,6 +16,7 @@ import '../services/reminder_service.dart';
 import 'class_data_page.dart';
 import 'classes_page.dart';
 import 'done_page.dart';
+import 'graph/graph_view.dart';
 import 'home_page.dart';
 import 'note_editor.dart';
 import 'quick_add.dart';
@@ -43,7 +44,7 @@ class GalaxyPage extends StatefulWidget {
 }
 
 class _GalaxyPageState extends State<GalaxyPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _scene = _Scene();
   final _search = TextEditingController();
   final _fps = ValueNotifier<String>('');
@@ -55,14 +56,17 @@ class _GalaxyPageState extends State<GalaxyPage>
   double _startRad = 50;
   int _lastMoveMs = 0;
   List<Note> _results = const [];
+  List<String> _explain = const [];
   bool _searching = false;
 
   @override
   void initState() {
     super.initState();
     _scene.build(widget.repo);
+    _links = widget.repo.allLinks();
     _ticker = createTicker(_onTick)..start();
     ReminderService.instance.changes.addListener(_onExternalChange);
+    WidgetsBinding.instance.addObserver(this);
     // Labels are cached; drop the cache once the font has really loaded.
     GoogleFonts.pendingFonts([AppText.mono(), GoogleFonts.manrope()]).then((_) {
       if (mounted) _GalaxyPainter._tpCache.clear();
@@ -72,6 +76,7 @@ class _GalaxyPageState extends State<GalaxyPage>
   @override
   void dispose() {
     ReminderService.instance.changes.removeListener(_onExternalChange);
+    WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     _search.dispose();
     _fps.dispose();
@@ -91,6 +96,13 @@ class _GalaxyPageState extends State<GalaxyPage>
     }
   }
 
+  /// Another program (an AI client, a sync tool) may have changed the database
+  /// while the app was in the background.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) _reload();
+  }
+
   void _onExternalChange() {
     if (mounted) _reload();
   }
@@ -99,6 +111,8 @@ class _GalaxyPageState extends State<GalaxyPage>
     setState(() {
       _shown = null;
       _scene.build(widget.repo, keepCamera: true);
+      _links = widget.repo.allLinks();
+      _graphVersion++;
       _runSearch(_search.text);
     });
     // Notes or dates may have changed: re-plan the system notifications.
@@ -111,18 +125,22 @@ class _GalaxyPageState extends State<GalaxyPage>
     final hasTokens = RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(q);
     if (!hasTokens) {
       _results = const [];
+      _explain = const [];
       _searching = false;
       _scene.matched = null;
       return;
     }
-    _results = widget.repo.search(q);
+    final r = widget.repo.smartSearch(q);
+    _results = r.notes;
+    _explain = r.explain;
     _searching = true;
     _scene.matched = {for (final n in _results) n.id};
   }
 
   Future<void> _openEditor([Note? note, String? classId]) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => NoteEditorPage(repo: widget.repo, note: note, initialClassId: classId),
+      builder: (_) => NoteEditorPage(
+          repo: widget.repo, note: note, initialClassId: classId),
     ));
     if (mounted) _reload();
   }
@@ -132,7 +150,8 @@ class _GalaxyPageState extends State<GalaxyPage>
     if (!mounted) return;
     if (draft != null) {
       await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => NoteEditorPage(repo: widget.repo, draft: draft)),
+        MaterialPageRoute<void>(
+            builder: (_) => NoteEditorPage(repo: widget.repo, draft: draft)),
       );
     }
     if (mounted) _reload();
@@ -176,7 +195,8 @@ class _GalaxyPageState extends State<GalaxyPage>
       3 => DonePage(repo: widget.repo),
       _ => SettingsPage(repo: widget.repo),
     };
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => page));
     if (mounted) _reload();
   }
 
@@ -224,14 +244,44 @@ class _GalaxyPageState extends State<GalaxyPage>
 
   void _onWheel(PointerSignalEvent e) {
     if (e is PointerScrollEvent) {
-      _scene.cam.goalRad = (_scene.cam.goalRad * math.exp(e.scrollDelta.dy * 0.0012))
-          .clamp(3.0, _scene.maxRad);
+      _scene.cam.goalRad =
+          (_scene.cam.goalRad * math.exp(e.scrollDelta.dy * 0.0012))
+              .clamp(3.0, _scene.maxRad);
     }
   }
 
   // --------------------------------------------------------------------- UI
 
   _Sel? _shown; // last selection, kept while the sheet slides out
+  bool _graph = false;
+  int _graphVersion = 0;
+  List<RawLink> _links = const [];
+
+  String? _selectedKey() {
+    final s = _scene.sel;
+    if (s == null) return null;
+    if (s.kind == _Kind.cls && s.i < _scene.classes.length)
+      return 'c:${_scene.classes[s.i].c.id}';
+    if (s.kind == _Kind.note && s.i < _scene.notes.length)
+      return 'n:${_scene.notes[s.i].n.id}';
+    return null;
+  }
+
+  void _graphSelect(String? key) {
+    if (key == null) {
+      _select(null);
+      return;
+    }
+    final id = key.substring(2);
+    if (key.startsWith('c:')) {
+      final c = _scene.classById[id];
+      _select(c == null ? null : _Sel(_Kind.cls, c.index));
+    } else {
+      final i = _scene.noteIndex[id];
+      _select(i == null ? null : _Sel(_Kind.note, i));
+    }
+  }
+
   bool _busy = false;
 
   Future<void> _addTest() async {
@@ -246,7 +296,8 @@ class _GalaxyPageState extends State<GalaxyPage>
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(SnackBar(
-        content: Text('Добавлено $added заметок · всего ${_scene.notes.length}'),
+        content:
+            Text('Добавлено $added заметок · всего ${_scene.notes.length}'),
         duration: const Duration(seconds: 2),
       ));
   }
@@ -262,16 +313,39 @@ class _GalaxyPageState extends State<GalaxyPage>
       body: Stack(
         children: [
           Positioned.fill(
-            child: Listener(
-              onPointerSignal: _onWheel,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onScaleStart: _onScaleStart,
-                onScaleUpdate: _onScaleUpdate,
-                onScaleEnd: _onScaleEnd,
-                onTapUp: (d) => _select(_scene.pick(d.localPosition)),
-                child: CustomPaint(painter: _GalaxyPainter(_scene)),
-              ),
+            child: AnimatedSwitcher(
+              duration: Motion.slow,
+              switchInCurve: Motion.out,
+              child: _graph
+                  ? KeyedSubtree(
+                      key: const ValueKey('graph'),
+                      child: GraphView(
+                        classes: [for (final c in _scene.classes) c.c],
+                        notes: [for (final n in _scene.notes) n.n],
+                        links: _links,
+                        version: _graphVersion,
+                        matched: _scene.matched,
+                        selectedKey: _selectedKey(),
+                        showControls: sel == null,
+                        onSelect: _graphSelect,
+                      ),
+                    )
+                  : KeyedSubtree(
+                      key: const ValueKey('map'),
+                      child: Listener(
+                        onPointerSignal: _onWheel,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onScaleStart: _onScaleStart,
+                          onScaleUpdate: _onScaleUpdate,
+                          onScaleEnd: _onScaleEnd,
+                          onTapUp: (d) => _select(_scene.pick(d.localPosition)),
+                          child: CustomPaint(
+                              painter: _GalaxyPainter(_scene),
+                              size: Size.infinite),
+                        ),
+                      ),
+                    ),
             ),
           ),
           Positioned.fill(
@@ -294,7 +368,9 @@ class _GalaxyPageState extends State<GalaxyPage>
                   duration: Motion.base,
                   curve: Motion.out,
                   alignment: Alignment.topCenter,
-                  child: _searching ? _resultChips() : const SizedBox(width: double.infinity),
+                  child: _searching
+                      ? _resultChips()
+                      : const SizedBox(width: double.infinity),
                 ),
               ],
             ),
@@ -304,7 +380,8 @@ class _GalaxyPageState extends State<GalaxyPage>
             top: pad.top + 66,
             child: ValueListenableBuilder<String>(
               valueListenable: _fps,
-              builder: (_, v, __) => Text(v, style: AppText.mono(size: 10, color: AppColors.textFaint)),
+              builder: (_, v, __) => Text(v,
+                  style: AppText.mono(size: 10, color: AppColors.textFaint)),
             ),
           ),
           _corner(
@@ -327,12 +404,16 @@ class _GalaxyPageState extends State<GalaxyPage>
               child: Container(
                 width: 56,
                 height: 56,
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.accent),
-                child: const Icon(Icons.add_rounded, color: AppColors.space, size: 28),
+                decoration: const BoxDecoration(
+                    shape: BoxShape.circle, color: AppColors.accent),
+                child: const Icon(Icons.add_rounded,
+                    color: AppColors.space, size: 28),
               ),
             ),
           ),
-          Align(alignment: Alignment.bottomCenter, child: _sheetFrame(sel != null)),
+          Align(
+              alignment: Alignment.bottomCenter,
+              child: _sheetFrame(sel != null)),
         ],
       ),
     );
@@ -372,12 +453,15 @@ class _GalaxyPageState extends State<GalaxyPage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('ПУСТО', style: AppText.mono(size: 11, ls: 2.4, color: AppColors.textFaint)),
+            Text('ПУСТО',
+                style: AppText.mono(
+                    size: 11, ls: 2.4, color: AppColors.textFaint)),
             const SizedBox(height: 12),
             const Text(
               'Здесь появится\nтвоя карта мыслей',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, height: 1.2),
+              style: TextStyle(
+                  fontSize: 24, fontWeight: FontWeight.w600, height: 1.2),
             ),
             const SizedBox(height: 10),
             const Text(
@@ -427,14 +511,17 @@ class _GalaxyPageState extends State<GalaxyPage>
                 decoration: InputDecoration(
                   hintText: 'Найти заметку',
                   fillColor: const Color(0xE6141619),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppColors.textDim),
+                  prefixIcon: const Icon(Icons.search_rounded,
+                      size: 20, color: AppColors.textDim),
                   suffixIcon: AnimatedSwitcher(
                     duration: Motion.fast,
                     child: _search.text.isEmpty
-                        ? const SizedBox(key: ValueKey('empty'), width: 0, height: 0)
+                        ? const SizedBox(
+                            key: ValueKey('empty'), width: 0, height: 0)
                         : IconButton(
                             key: const ValueKey('clear'),
-                            icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.textDim),
+                            icon: const Icon(Icons.close_rounded,
+                                size: 18, color: AppColors.textDim),
                             onPressed: () {
                               _search.clear();
                               setState(() => _runSearch(''));
@@ -446,10 +533,19 @@ class _GalaxyPageState extends State<GalaxyPage>
             ),
             const SizedBox(width: 8),
             AppIconButton(
-              icon: Icons.center_focus_strong_outlined,
-              tooltip: 'К ядру',
-              onTap: () => _select(null),
+              icon: Icons.hub_outlined,
+              tooltip: _graph ? 'Вернуться к карте' : 'Граф связей',
+              active: _graph,
+              onTap: () => setState(() => _graph = !_graph),
             ),
+            if (!_graph) ...[
+              const SizedBox(width: 8),
+              AppIconButton(
+                icon: Icons.center_focus_strong_outlined,
+                tooltip: 'К ядру',
+                onTap: () => _select(null),
+              ),
+            ],
             const SizedBox(width: 8),
             AppIconButton(
               icon: Icons.view_list_rounded,
@@ -475,9 +571,29 @@ class _GalaxyPageState extends State<GalaxyPage>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _results.isEmpty ? 'НИЧЕГО НЕ НАЙДЕНО' : 'НАЙДЕНО · ${_results.length}',
-            style: AppText.mono(size: 10.5, ls: 1.2, color: AppColors.textFaint),
+            _results.isEmpty
+                ? 'НИЧЕГО НЕ НАЙДЕНО'
+                : 'НАЙДЕНО · ${_results.length}',
+            style:
+                AppText.mono(size: 10.5, ls: 1.2, color: AppColors.textFaint),
           ),
+          if (_explain.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 4, children: [
+              for (final e in _explain)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: ShapeDecoration(
+                    color: const Color(0x1AFFFFFF),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Text(e,
+                      style: AppText.mono(
+                          size: 10.5, ls: .2, color: AppColors.text)),
+                ),
+            ]),
+          ],
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
@@ -503,7 +619,8 @@ class _GalaxyPageState extends State<GalaxyPage>
     );
   }
 
-  Widget _chip(String label, _Sel target) => AppChip(label: label, onTap: () => _select(target));
+  Widget _chip(String label, _Sel target) =>
+      AppChip(label: label, onTap: () => _select(target));
 
   /// Bottom sheet: slides up when something is selected, keeps its content
   /// while sliding out, and cross-fades when the selection changes.
@@ -555,7 +672,10 @@ class _GalaxyPageState extends State<GalaxyPage>
                           transitionBuilder: (c, a) => FadeTransition(
                             opacity: a,
                             child: SlideTransition(
-                              position: Tween(begin: const Offset(0, .04), end: Offset.zero).animate(a),
+                              position: Tween(
+                                      begin: const Offset(0, .04),
+                                      end: Offset.zero)
+                                  .animate(a),
                               child: c,
                             ),
                           ),
@@ -587,15 +707,18 @@ class _GalaxyPageState extends State<GalaxyPage>
             'Коснись скопления, класса или точки, чтобы подлететь.',
         [
           for (var i = 0; i < sc.classes.length; i++)
-            if (sc.classes[i].c.isRoot) _chip(sc.classes[i].c.name, _Sel(_Kind.cls, i)),
+            if (sc.classes[i].c.isRoot)
+              _chip(sc.classes[i].c.name, _Sel(_Kind.cls, i)),
         ],
       );
     }
     if (sel.kind == _Kind.cls) {
-      if (sel.i >= sc.classes.length) return const SizedBox(width: double.infinity);
+      if (sel.i >= sc.classes.length)
+        return const SizedBox(width: double.infinity);
       final c = sc.classes[sel.i];
       final ids = sc.noteIdxInClass(sel.i);
-      final parents = [for (final p in c.c.parentIds) sc.classById[p]].whereType<_Cls>();
+      final parents =
+          [for (final p in c.c.parentIds) sc.classById[p]].whereType<_Cls>();
       final subs = [
         for (var i = 0; i < sc.classes.length; i++)
           if (sc.classes[i].c.parentIds.contains(c.c.id)) i,
@@ -603,11 +726,13 @@ class _GalaxyPageState extends State<GalaxyPage>
       return _sheetBody(
         c.c.name,
         '${c.c.isRoot ? 'Корневой класс' : 'Входит в: ${parents.map((p) => p.c.name).join(', ')}'}'
-            ' · заметок: ${ids.length}${c.c.encrypted ? ' · защищённый класс' : ''}',
+        ' · заметок: ${ids.length}${c.c.encrypted ? ' · защищённый класс' : ''}',
         [
-          for (final p in parents) _chip('↑ ${p.c.name}', _Sel(_Kind.cls, p.index)),
+          for (final p in parents)
+            _chip('↑ ${p.c.name}', _Sel(_Kind.cls, p.index)),
           for (final i in subs) _chip(sc.classes[i].c.name, _Sel(_Kind.cls, i)),
-          for (final i in ids.take(12)) _chip(sc.notes[i].n.title, _Sel(_Kind.note, i)),
+          for (final i in ids.take(12))
+            _chip(sc.notes[i].n.title, _Sel(_Kind.note, i)),
         ],
         action: Wrap(
           spacing: 8,
@@ -623,7 +748,9 @@ class _GalaxyPageState extends State<GalaxyPage>
               icon: Icons.insights_rounded,
               onTap: () async {
                 await Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => ClassDataPage(repo: widget.repo, classId: c.c.id)),
+                  MaterialPageRoute<void>(
+                      builder: (_) =>
+                          ClassDataPage(repo: widget.repo, classId: c.c.id)),
                 );
                 if (mounted) _reload();
               },
@@ -638,7 +765,11 @@ class _GalaxyPageState extends State<GalaxyPage>
     final kind = NoteKinds.byId(n.kind);
     final locked = widget.repo.isNoteEncrypted(n.id);
     final days = nt.days;
-    final head = [kind.name, if (kind.hasStatus) NoteStatus.label(n.status)].join(' · ');
+    final head = [
+      kind.name,
+      if (kind.hasStatus) NoteStatus.label(n.status),
+      if (widget.repo.changedByAi(n.id)) 'изменено нейросетью'
+    ].join(' · ');
     final date = n.eventAt == null
         ? ''
         : '${days! < 0 ? 'Дата прошла' : days == 0 ? 'Сегодня' : 'Через $days дн.'}'
@@ -649,7 +780,8 @@ class _GalaxyPageState extends State<GalaxyPage>
           '${f.label}: ${f.type == FieldType.rating ? '★' : ''}${n.fields[f.key]}${f.unit == null ? '' : ' ${f.unit}'}',
     ].join('\n');
     final links = widget.repo.linksOf(n.id);
-    final finishable = kind.hasStatus || n.repeat != 'none' || n.kind == 'habit';
+    final finishable =
+        kind.hasStatus || n.repeat != 'none' || n.kind == 'habit';
     final done = n.status == NoteStatus.done;
     return _sheetBody(
       n.title,
@@ -658,10 +790,13 @@ class _GalaxyPageState extends State<GalaxyPage>
           .trim(),
       [
         for (final id in n.classIds)
-          if (sc.classById[id] != null) _chip(sc.classById[id]!.c.name, _Sel(_Kind.cls, sc.classById[id]!.index)),
+          if (sc.classById[id] != null)
+            _chip(sc.classById[id]!.c.name,
+                _Sel(_Kind.cls, sc.classById[id]!.index)),
         for (final l in links)
           if (sc.noteIndex[l.other.id] != null)
-            _chip('${l.outgoing ? '→' : '←'} ${l.other.title}', _Sel(_Kind.note, sc.noteIndex[l.other.id]!)),
+            _chip('${l.outgoing ? '→' : '←'} ${l.other.title}',
+                _Sel(_Kind.note, sc.noteIndex[l.other.id]!)),
       ],
       action: Wrap(
         spacing: 8,
@@ -673,7 +808,9 @@ class _GalaxyPageState extends State<GalaxyPage>
               icon: done ? Icons.undo_rounded : Icons.check_rounded,
               style: AppButtonStyle.filled,
               onTap: () {
-                done ? widget.repo.reopenNote(n.id) : widget.repo.completeNote(n.id);
+                done
+                    ? widget.repo.reopenNote(n.id)
+                    : widget.repo.completeNote(n.id);
                 _reload();
               },
             ),
@@ -688,7 +825,8 @@ class _GalaxyPageState extends State<GalaxyPage>
     );
   }
 
-  Widget _sheetBody(String title, String text, List<Widget> chips, {Widget? action}) {
+  Widget _sheetBody(String title, String text, List<Widget> chips,
+      {Widget? action}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -701,13 +839,15 @@ class _GalaxyPageState extends State<GalaxyPage>
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   title,
-                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600, height: 1.25),
+                  style: const TextStyle(
+                      fontSize: 19, fontWeight: FontWeight.w600, height: 1.25),
                 ),
               ),
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.close_rounded, size: 20, color: AppColors.textDim),
+              icon: const Icon(Icons.close_rounded,
+                  size: 20, color: AppColors.textDim),
               onPressed: () => _select(null),
             ),
           ],
@@ -715,7 +855,9 @@ class _GalaxyPageState extends State<GalaxyPage>
         const SizedBox(height: 2),
         Padding(
           padding: const EdgeInsets.only(right: 8),
-          child: Text(text, style: const TextStyle(color: AppColors.textDim, height: 1.5, fontSize: 14)),
+          child: Text(text,
+              style: const TextStyle(
+                  color: AppColors.textDim, height: 1.5, fontSize: 14)),
         ),
         if (chips.isNotEmpty) ...[
           const SizedBox(height: 14),
@@ -724,7 +866,10 @@ class _GalaxyPageState extends State<GalaxyPage>
             runSpacing: 6,
             children: [
               for (var i = 0; i < chips.length; i++)
-                Reveal(delay: Duration(milliseconds: math.min(i, 8) * 30), dy: 6, child: chips[i]),
+                Reveal(
+                    delay: Duration(milliseconds: math.min(i, 8) * 30),
+                    dy: 6,
+                    child: chips[i]),
             ],
           ),
         ],

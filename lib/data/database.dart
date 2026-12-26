@@ -1,7 +1,5 @@
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// Owns the SQLite connection and the schema.
@@ -17,27 +15,73 @@ class AppDatabase {
   /// repository rebuilds the index once on start.
   bool needsReindex = false;
 
-  static Future<AppDatabase> open() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dir.path, 'nexus.db'));
-    // The app used to be called Second Brain: take over its database file.
-    final old = File(p.join(dir.path, 'second_brain.db'));
-    if (!await file.exists() && await old.exists()) await old.rename(file.path);
-    return AppDatabase._init(sqlite3.open(file.path));
+  /// Where the file is, or null for an in-memory database.
+  String? path;
+
+  /// Opens (and migrates) a database file. Pure Dart: the app and the
+  /// command line tool for AI clients (`bin/nexus_mcp.dart`) both use it.
+  static AppDatabase openFile(String path) {
+    return AppDatabase._init(sqlite3.open(path), path);
   }
 
   static AppDatabase openInMemory() =>
       AppDatabase._init(sqlite3.openInMemory());
 
-  static AppDatabase _init(Database db) {
+  static AppDatabase _init(Database db, [String? path]) {
     final app = AppDatabase._(db);
+    app.path = path;
     app._migrate();
     return app;
   }
 
+  /// The newest schema version this code knows.
+  static const latestVersion = 4;
+
+  /// Writes a consistent copy of the database to [file] (replacing it).
+  void backupTo(String file) {
+    final f = File(file);
+    if (f.existsSync()) f.deleteSync();
+    db.execute('VACUUM INTO ?', [file]);
+  }
+
+  /// A dated copy next to the database (`nexus.db.before-import-2026....bak`);
+  /// only the newest [keep] copies with the same [label] are kept. Returns the
+  /// path, or null for an in-memory database.
+  String? snapshot(String label, {int keep = 3}) {
+    final base = path;
+    if (base == null) return null;
+    final stamp =
+        DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
+    final target = '$base.$label-$stamp.bak';
+    backupTo(target);
+    final sep = Platform.pathSeparator;
+    final dir = File(base).parent;
+    final name = base.split(sep).last;
+    final old = dir.listSync().whereType<File>().where((f) {
+      final n = f.path.split(sep).last;
+      return n.startsWith('$name.$label-') && n.endsWith('.bak');
+    }).toList()
+      ..sort((a, b) => b.path.compareTo(a.path));
+    for (final f in old.skip(keep)) {
+      f.deleteSync();
+    }
+    return target;
+  }
+
   void _migrate() {
     db.execute('PRAGMA foreign_keys = ON');
-    final version = db.select('PRAGMA user_version').first['user_version'] as int;
+    // The app and an AI tool may use the file at the same time: wait for a
+    // lock instead of failing, and let readers work while someone writes.
+    db.execute('PRAGMA busy_timeout = 5000');
+    db.execute('PRAGMA journal_mode = WAL');
+    db.execute(
+        'PRAGMA synchronous = NORMAL'); // safe with WAL, much faster writes
+    final version =
+        db.select('PRAGMA user_version').first['user_version'] as int;
+    // Before a migration of an existing database keep a copy to go back to.
+    if (version > 0 && version < latestVersion && path != null) {
+      backupTo('$path.before-v$latestVersion.bak');
+    }
 
     if (version < 1) {
       for (final sql in _schemaV1) {
@@ -57,6 +101,12 @@ class AppDatabase {
         db.execute(sql);
       }
       db.execute('PRAGMA user_version = 3');
+    }
+    if (version < 4) {
+      for (final sql in _schemaV4) {
+        db.execute(sql);
+      }
+      db.execute('PRAGMA user_version = 4');
     }
   }
 
@@ -171,4 +221,32 @@ const _schemaV3 = <String>[
   'CREATE INDEX idx_notes_updated ON notes(updated_at)',
   'CREATE INDEX idx_notes_event ON notes(event_at)',
   'CREATE INDEX idx_notes_kind ON notes(kind, archived)',
+];
+
+/// v4: what an external AI did (a log with the state before, so it can be
+/// rolled back) and the changes it only proposed (the user accepts or rejects).
+const _schemaV4 = <String>[
+  '''
+  CREATE TABLE ai_log (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    at      INTEGER NOT NULL,
+    client  TEXT NOT NULL,
+    tool    TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    note_id TEXT,
+    before  TEXT,
+    undone  INTEGER NOT NULL DEFAULT 0
+  )
+  ''',
+  '''
+  CREATE TABLE ai_proposals (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    at      INTEGER NOT NULL,
+    client  TEXT NOT NULL,
+    tool    TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    status  TEXT NOT NULL DEFAULT 'pending'
+  )
+  ''',
 ];

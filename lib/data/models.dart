@@ -90,6 +90,14 @@ class Note {
   final List<String> classIds;
 }
 
+/// A raw row of the links table (for the graph, which needs all of them).
+class RawLink {
+  const RawLink(this.from, this.to, this.kind);
+  final String from;
+  final String to;
+  final String kind;
+}
+
 /// A link from or to a note. [outgoing] is true when the note we asked about
 /// links to [other], false for a backlink.
 class NoteLink {
@@ -97,4 +105,46 @@ class NoteLink {
   final Note other;
   final String kind;
   final bool outgoing;
+}
+
+/// One thing an external AI did, with the state of the note before (to undo).
+class AiLogEntry {
+  const AiLogEntry({
+    required this.id,
+    required this.at,
+    required this.client,
+    required this.tool,
+    required this.summary,
+    this.noteId,
+    this.before,
+    this.undone = false,
+  });
+  final int id;
+  final DateTime at;
+  final String client;
+  final String tool;
+  final String summary;
+  final String? noteId;
+  final String? before;
+  final bool undone;
+}
+
+/// A change an AI asked for and the user has not yet accepted.
+class AiProposal {
+  const AiProposal({
+    required this.id,
+    required this.at,
+    required this.client,
+    required this.tool,
+    required this.payload,
+    required this.summary,
+    required this.status,
+  });
+  final int id;
+  final DateTime at;
+  final String client;
+  final String tool;
+  final String payload; // JSON of the tool arguments
+  final String summary;
+  final String status; // pending, accepted, rejected
 }
