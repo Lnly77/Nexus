@@ -19,6 +19,8 @@ import 'done_page.dart';
 import 'graph/graph_view.dart';
 import 'home_page.dart';
 import 'note_editor.dart';
+import 'note_icon_hero.dart';
+import 'note_kind_icons.dart';
 import 'quick_add.dart';
 import 'settings_page.dart';
 import 'theme.dart';
@@ -798,6 +800,10 @@ class _GalaxyPageState extends State<GalaxyPage>
             _chip('${l.outgoing ? '→' : '←'} ${l.other.title}',
                 _Sel(_Kind.note, sc.noteIndex[l.other.id]!)),
       ],
+      leading: NoteIconHero(
+        noteId: n.id,
+        icon: NoteKindIcons.of(n.kind),
+      ),
       action: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -826,7 +832,7 @@ class _GalaxyPageState extends State<GalaxyPage>
   }
 
   Widget _sheetBody(String title, String text, List<Widget> chips,
-      {Widget? action}) {
+      {Widget? action, Widget? leading}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -834,6 +840,13 @@ class _GalaxyPageState extends State<GalaxyPage>
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (leading != null) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: leading,
+              ),
+              const SizedBox(width: 8),
+            ],
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: 8),

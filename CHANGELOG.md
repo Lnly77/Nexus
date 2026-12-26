@@ -4,6 +4,10 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. Shared note transition
+
+- The selected note's kind icon flies from its map detail card into the editor; the shared-element animation is disabled when reduce motion is enabled.
+
 ## 2026-12-26. First-run onboarding
 
 - Added a dismissible three-step first-run guide in Russian, English and Polish; completion is persisted locally.

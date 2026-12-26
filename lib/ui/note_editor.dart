@@ -10,6 +10,7 @@ import '../services/reminder_service.dart';
 import '../services/vault.dart';
 import 'format.dart';
 import 'note_kind_icons.dart';
+import 'note_icon_hero.dart';
 import 'theme.dart';
 
 /// Values for a new note, filled in by quick capture or smart add.
@@ -368,7 +369,19 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     final k = _k;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.note == null ? 'Новая заметка' : 'Заметка'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.note != null) ...[
+              NoteIconHero(
+                noteId: widget.note!.id,
+                icon: NoteKindIcons.of(widget.note!.kind),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Text(widget.note == null ? 'Новая заметка' : 'Заметка'),
+          ],
+        ),
         actions: [
           if (widget.note != null) IconButton(tooltip: 'Удалить', icon: const Icon(Icons.delete_outline_rounded), onPressed: _delete),
           Padding(

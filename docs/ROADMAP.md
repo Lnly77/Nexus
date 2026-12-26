@@ -6,7 +6,7 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
 
 ## Part 0. Foundation and open-source hygiene
 - [x] Flutter project skeleton
-- [~] **Rebrand to Nexus**: name in the UI, on the launcher and in the window title, Dart package name (now `second_brain`), Android `applicationId` and `namespace` (now `com.example.second_brain`), README and docs text, icon and splash. Decided: the name is "Nexus" with no subtitle, `applicationId` is `dev.nexus.app` (can change before publishing). Done: package, Android, UI labels, README; left: icon and splash (Part 8)
+- [x] ~~Rebrand to Nexus~~ (package `nexus`, Android `applicationId`/namespace `dev.nexus.app`, platform names, custom icons and splash screens, README and docs)
 - [~] Bilingual docs (EN/RU) and a dated changelog
 - [ ] **Choose a license** (decision needed: MIT, Apache-2.0 or GPL-3.0)
 - [x] ~~CONTRIBUTING, CODE_OF_CONDUCT, issue and PR templates (written, not verified)~~ (written)
@@ -170,7 +170,7 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
   - [x] ~~Respect the system "reduce motion" setting (taps, appearing, screen transitions)~~
   - [x] ~~Graph: nodes glide to new places when the mode or filter changes, the map grows smoothly~~
   - [x] ~~Gestures with inertia on the graph (frame-rate independent; respects reduce motion)~~
-  - [ ] Shared-element transitions (a node on the map → a note)
+  - [~] Shared-element transition from a selected note card to its editor (direct transition from the canvas node remains)
   - [x] ~~Animation of inserting, removing and reordering search results in the list view~~
   - [ ] Check 60 and 120 fps on a real phone
 - [x] ~~Design system v2 onboarding~~ (first-run flow in Russian, English and Polish; completion is saved locally)
