@@ -4,6 +4,11 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. Native platform runners
+
+- Added iOS, macOS, Linux and Windows runner projects; declared the iOS Face ID usage description.
+- Added native-runner release-mode build checks for all five target platforms. These checks do not publish binaries; production Android signing remains unconfigured.
+
 ## 2026-12-26. Animated list changes
 
 - Search results in the list view now animate insertion, removal and reordering.

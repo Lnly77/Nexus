@@ -4,7 +4,7 @@
 
 **Nexus** is a personal knowledge base with a map of how everything connects. One place for everything that does not fit a calendar: door codes, class schedules, project notes, special details, plus reminders that reach you at the right time.
 
-> **Status: pre-alpha.** The code has not been compiled or run yet. Expect rough edges.
+> **Status: pre-alpha.** Android release-mode builds and automated tests pass; other platforms are being checked in native CI. The app is not yet published or device-verified across targets.
 
 ## Idea
 

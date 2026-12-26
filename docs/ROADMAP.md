@@ -147,7 +147,7 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
 - [ ] Encrypted backups
 
 ## Part 6. Platforms and sync
-- [ ] Builds for Windows, macOS, Linux, Android, iOS
+- [~] Builds for Windows, macOS, Linux, Android, iOS (native runners and release-mode CI checks; still needs native runner verification and production signing)
 - [~] Sync between PC and phone: Syncthing or Git first, own server later *(proposed)* (folder export/import for Syncthing or a cloud folder, written)
 - [ ] Caching and moving embeddings with sync so weak devices do not recompute them *(proposed)*
 - [x] ~~Automatic local snapshots of the database before migrations and bulk imports~~ *(proposed)* (a `nexus.db.before-v4.bak` copy before a migration, dated copies before a folder or .ics import, the last three are kept)
