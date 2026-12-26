@@ -1,0 +1,9 @@
+title: Nexus
+description: A personal knowledge base with a map of how everything connects.
+theme: jekyll-theme-slate
+permalink: pretty
+relative_links:
+  enabled: true
+  collections: true
+plugins:
+  - jekyll-relative-links

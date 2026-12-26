@@ -4,6 +4,10 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. Documentation site
+
+- Added a Jekyll documentation landing page and a GitHub Pages build/deploy workflow. Pages must be enabled in repository settings before deployment can succeed.
+
 ## 2026-12-26. Native platform runners
 
 - Added iOS, macOS, Linux and Windows runner projects; declared the iOS Face ID usage description.

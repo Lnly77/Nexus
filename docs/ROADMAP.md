@@ -175,7 +175,7 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
   - [ ] Check 60 and 120 fps on a real phone
 - [ ] Design system v2: icon, splash, onboarding (part of the Nexus rebrand)
 - [ ] Localization: Russian, English, Polish *(proposed)*
-- [ ] Public repository, release builds, documentation site
+- [~] Public repository (public), release builds (CI compile checks; Android signing needs owner setup), documentation site (Pages workflow added; Pages must be enabled)
 
 ## Part 9. Connecting an external AI
 The idea: this is **not a built-in AI with an API key** that does things inside the app. It is a "door" for your own AI (for example Claude or any client that speaks the MCP protocol): on your request it connects to Nexus, searches the base, reads, adds, edits and writes notes.
