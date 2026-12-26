@@ -179,12 +179,12 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
 
 ## Part 9. Connecting an external AI
 The idea: this is **not a built-in AI with an API key** that does things inside the app. It is a "door" for your own AI (for example Claude or any client that speaks the MCP protocol): on your request it connects to Nexus, searches the base, reads, adds, edits and writes notes.
-- [~] Local Nexus MCP server over the database: stdio is implemented (`bin/nexus_mcp.dart`); localhost HTTP is not
+- [~] Local Nexus MCP server over the database: stdio plus authenticated, loopback-only Streamable HTTP; Tailscale Serve HTTPS guide is available (no app-to-app sync yet)
 - [x] ~~Tools: search, read a note, list classes and types, create a note (type, class, fields, dates), edit, mark done, create and move a class, link notes, nearest events~~ (10 tools, see `docs/AI.md`)
-- [x] ~~Permissions and safety: read-only default, propose/write modes, class allowlist (`--classes`), protected classes never expose bodies or accept writes~~ (`test/ai_tools_test.dart`)
+- [x] ~~Permissions and safety: read-only default, propose/write modes, class allowlist (`--classes`), protected classes never expose bodies or accept writes; HTTP requires a bearer token, validates Origin and limits request size~~ (`test/ai_tools_test.dart`, `test/mcp_http_transport_test.dart`)
 - [x] ~~A log of the AI's actions (what it searched, what it changed, which client), an "edited by AI" mark on a note, and rollback (relies on the version history from Part 1)~~ (a log, an "edited by AI" mark on the card, undo of create, edit, done and link)
 - [x] ~~Proposals instead of writes: the AI puts edits into a "pending approval" inbox, you accept them in one tap~~ (propose mode, "Settings → AI" screen)
-- [~] Connecting from the phone: decided that the desktop app hosts the server plus sync (the first option); the server is ready, automatic sync between devices is needed (Part 6)
+- [~] Connecting from the phone: compatible remote MCP clients can reach the desktop database over Tailscale HTTPS; automatic sync with the phone app's separate database is still needed (Part 6)
 - [x] ~~A guide to connect (Claude Desktop and other clients) and example requests~~ (`docs/AI.md`)
 - [x] ~~Stable tool contract: version 1.0.0 is advertised; compatibility tests preserve existing tool names, properties and required arguments~~
 

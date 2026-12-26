@@ -103,8 +103,8 @@ class _AiPageState extends State<AiPage> {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(
                   Platform.isAndroid || Platform.isIOS
-                      ? 'Сервер запускается на компьютере: файл базы телефона недоступен другим программам. Подключи нейросеть к настольной версии Nexus.'
-                      : 'Команда для настроек нейросети (подробности в docs/AI.ru.md):',
+                      ? 'Сервер запускается на компьютере. AI-клиент телефона может подключиться к нему через закрытую сеть Tailscale, но база приложения на телефоне пока не синхронизируется с компьютером.'
+                      : 'Команда для локального подключения (stdio). Для телефона запусти HTTP-режим за Tailscale Serve; инструкция: docs/AI.ru.md.',
                   style: const TextStyle(
                       fontSize: 13, color: AppColors.textDim, height: 1.4)),
               const SizedBox(height: 10),

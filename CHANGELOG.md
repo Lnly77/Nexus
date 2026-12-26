@@ -4,6 +4,11 @@
 
 The history of how the project evolved, newest first. Dates are the day the work happened.
 
+## 2026-12-26. Secure remote MCP transport
+
+- Added stateless Streamable HTTP alongside stdio. The HTTP server binds to loopback, requires a bearer token, validates request origins, supports JSON-RPC batches and limits request bodies.
+- Documented private HTTPS access through Tailscale Serve; remote clients access the desktop database, not an automatically synchronized phone database.
+
 ## 2026-12-26. Shared note transition
 
 - The selected note's kind icon flies from its map detail card into the editor; the shared-element animation is disabled when reduce motion is enabled.
