@@ -8,6 +8,7 @@ import '../domain/note_kinds.dart';
 import '../domain/smart_add.dart';
 import '../services/reminder_service.dart';
 import '../services/vault.dart';
+import 'create_subclass_dialog.dart';
 import 'format.dart';
 import 'note_kind_icons.dart';
 import 'note_icon_hero.dart';
@@ -15,7 +16,13 @@ import 'theme.dart';
 
 /// Values for a new note, filled in by quick capture or smart add.
 class NoteDraft {
-  const NoteDraft({this.title = '', this.body = '', this.kindId, this.classId, this.eventAt, this.repeat = 'none'});
+  const NoteDraft(
+      {this.title = '',
+      this.body = '',
+      this.kindId,
+      this.classId,
+      this.eventAt,
+      this.repeat = 'none'});
   final String title;
   final String body;
   final String? kindId;
@@ -25,7 +32,12 @@ class NoteDraft {
 }
 
 class NoteEditorPage extends StatefulWidget {
-  const NoteEditorPage({super.key, required this.repo, this.note, this.initialClassId, this.draft});
+  const NoteEditorPage(
+      {super.key,
+      required this.repo,
+      this.note,
+      this.initialClassId,
+      this.draft});
 
   final Repository repo;
   final Note? note;
@@ -42,7 +54,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
   late final TextEditingController _title;
   late final TextEditingController _body;
   late final TextEditingController _keywords;
-  late final List<NoteClass> _classes;
+  late List<NoteClass> _classes;
   SmartIndex? _smart;
   SmartSuggestion? _suggestion;
   Timer? _debounce;
@@ -67,7 +79,12 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     'weekly': 'Каждую неделю',
     'daily': 'Каждый день',
   };
-  static const _leads = {10080: 'за неделю', 1440: 'за день', 60: 'за час', 0: 'в момент'};
+  static const _leads = {
+    10080: 'за неделю',
+    1440: 'за день',
+    60: 'за час',
+    0: 'в момент'
+  };
 
   NoteKind get _k => NoteKinds.byId(_kind);
 
@@ -119,7 +136,9 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     _debounce = Timer(const Duration(milliseconds: 350), () {
       final text = '${_title.text}\n${_body.text}';
       if (!mounted) return;
-      setState(() => _suggestion = text.trim().length < 4 ? null : SmartAdd.analyze(text, _smart!, DateTime.now()));
+      setState(() => _suggestion = text.trim().length < 4
+          ? null
+          : SmartAdd.analyze(text, _smart!, DateTime.now()));
     });
   }
 
@@ -131,7 +150,8 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     if (!mounted) return;
     if (!ok) {
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Защищённая заметка осталась закрытой')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Защищённая заметка осталась закрытой')));
       return;
     }
     try {
@@ -144,7 +164,8 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     } catch (_) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Не удалось расшифровать заметку (другой ключ?)')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Не удалось расшифровать заметку (другой ключ?)')));
     }
   }
 
@@ -169,7 +190,8 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     final title = _title.text.trim();
     final primary = _primaryId;
     if (title.isEmpty || primary == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Нужны название и основной класс')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Нужны название и основной класс')));
       return;
     }
     if (_saving) return;
@@ -188,9 +210,13 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
       keywords: _keywords.text.trim(),
       kind: _kind,
       status: _k.hasStatus ? _status : NoteStatus.open,
-      fields: {for (final e in _fields.entries) if (e.value != null && e.value != '') e.key: e.value},
+      fields: {
+        for (final e in _fields.entries)
+          if (e.value != null && e.value != '') e.key: e.value
+      },
     );
-    if (_eventAt != null) unawaited(ReminderService.instance.requestPermission());
+    if (_eventAt != null)
+      unawaited(ReminderService.instance.requestPermission());
     if (!mounted) return;
     Navigator.of(context).pop();
   }
@@ -213,10 +239,12 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     if (d == null || !mounted) return;
     final t = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay(hour: _eventAt?.hour ?? 9, minute: _eventAt?.minute ?? 0),
+      initialTime:
+          TimeOfDay(hour: _eventAt?.hour ?? 9, minute: _eventAt?.minute ?? 0),
     );
     if (t == null) return;
-    setState(() => _eventAt = DateTime(d.year, d.month, d.day, t.hour, t.minute));
+    setState(
+        () => _eventAt = DateTime(d.year, d.month, d.day, t.hour, t.minute));
   }
 
   Future<void> _pickKind() async {
@@ -230,11 +258,13 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     setState(() {
       _kind = picked;
       _kindTouched = true;
-      if (_body.text.trim().isEmpty && _k.template.isNotEmpty) _body.text = _k.template;
+      if (_body.text.trim().isEmpty && _k.template.isNotEmpty)
+        _body.text = _k.template;
     });
   }
 
-  void _applySuggestion(SmartSuggestion s, {bool all = false, String? classId}) {
+  void _applySuggestion(SmartSuggestion s,
+      {bool all = false, String? classId}) {
     setState(() {
       if (all || classId == null) {
         _kind = s.kindId;
@@ -253,14 +283,36 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
         _title.text = s.title;
         _title.addListener(_scheduleSuggest);
       }
-      if (_body.text.trim().isEmpty && _k.template.isNotEmpty) _body.text = _k.template;
+      if (_body.text.trim().isEmpty && _k.template.isNotEmpty)
+        _body.text = _k.template;
       _suggestion = null;
+    });
+  }
+
+  Future<void> _createSubclass(SmartSuggestion suggestion) async {
+    final parentId = suggestion.subclassParentId;
+    if (parentId == null) return;
+    final parent = _classes.firstWhere((c) => c.id == parentId);
+    final name = await askSubclassName(
+      context,
+      parentName: parent.name,
+      suggestedName: suggestion.title,
+    );
+    if (name == null || !mounted) return;
+    final id = widget.repo.createClass(name, [parentId]);
+    final text = '${_title.text}\n${_body.text}';
+    setState(() {
+      _classes = widget.repo.classes();
+      _primaryId = id;
+      _smart = SmartIndex(_classes, widget.repo.allNotes());
+      _suggestion = SmartAdd.analyze(text, _smart!, DateTime.now());
     });
   }
 
   Widget _caption(String t) => Padding(
         padding: const EdgeInsets.only(top: 26, bottom: 10),
-        child: Text(t, style: AppText.mono(size: 11, ls: 1.2, color: AppColors.textFaint)),
+        child: Text(t,
+            style: AppText.mono(size: 11, ls: 1.2, color: AppColors.textFaint)),
       );
 
   // --------------------------------------------------------------- pieces
@@ -270,36 +322,57 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     final chips = <Widget>[];
     if (s != null) {
       if (s.kindId != _kind) {
-        chips.add(_hint(NoteKindIcons.of(s.kindId), NoteKinds.byId(s.kindId).name, () => _applySuggestion(s)));
+        chips.add(_hint(NoteKindIcons.of(s.kindId),
+            NoteKinds.byId(s.kindId).name, () => _applySuggestion(s)));
       }
       for (final g in s.classes) {
         if (g.classId == _primaryId) continue;
         final name = _classes.firstWhere((c) => c.id == g.classId).name;
-        chips.add(_hint(Icons.folder_open_outlined, name, () => _applySuggestion(s, classId: g.classId)));
+        chips.add(_hint(Icons.folder_open_outlined, name,
+            () => _applySuggestion(s, classId: g.classId)));
       }
       if (s.eventAt != null && s.eventAt != _eventAt) {
-        chips.add(_hint(Icons.event_outlined, fmtDateTime(s.eventAt!), () => setState(() {
-              _eventAt = s.eventAt;
-              _repeat = s.repeat;
-            })));
+        chips.add(_hint(
+            Icons.event_outlined,
+            fmtDateTime(s.eventAt!),
+            () => setState(() {
+                  _eventAt = s.eventAt;
+                  _repeat = s.repeat;
+                })));
       }
     }
     return AnimatedSize(
       duration: Motion.base,
       curve: Motion.out,
       alignment: Alignment.topLeft,
-      child: chips.isEmpty
+      child: chips.isEmpty && s?.subclassParentId == null
           ? const SizedBox(width: double.infinity)
           : Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('ПОХОЖЕ НА', style: AppText.mono(size: 10.5, ls: 1.2, color: AppColors.textFaint)),
+                  Text('ПОХОЖЕ НА',
+                      style: AppText.mono(
+                          size: 10.5, ls: 1.2, color: AppColors.textFaint)),
                   const SizedBox(height: 8),
                   Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (var i = 0; i < chips.length; i++) Reveal(delay: Duration(milliseconds: 40 * i), dy: 6, child: chips[i]),
-                    if (chips.length > 1) AppButton(label: 'Применить всё', style: AppButtonStyle.ghost, onTap: () => _applySuggestion(s!, all: true)),
+                    for (var i = 0; i < chips.length; i++)
+                      Reveal(
+                          delay: Duration(milliseconds: 40 * i),
+                          dy: 6,
+                          child: chips[i]),
+                    if (chips.length > 1)
+                      AppButton(
+                          label: 'Применить всё',
+                          style: AppButtonStyle.ghost,
+                          onTap: () => _applySuggestion(s!, all: true)),
+                    if (s?.subclassParentId != null)
+                      AppButton(
+                        label: 'Создать подкласс',
+                        icon: Icons.create_new_folder_outlined,
+                        onTap: () => _createSubclass(s!),
+                      ),
                   ]),
                 ],
               ),
@@ -313,7 +386,8 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: ShapeDecoration(
             color: const Color(0x14FFFFFF),
-            shape: const StadiumBorder(side: BorderSide(color: AppColors.line, width: .8)),
+            shape: const StadiumBorder(
+                side: BorderSide(color: AppColors.line, width: .8)),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 16, color: AppColors.textDim),
@@ -345,20 +419,32 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
                 padding: const EdgeInsets.only(right: 6),
                 child: AnimatedSwitcher(
                   duration: Motion.fast,
-                  child: Icon(i <= cur ? Icons.star_rounded : Icons.star_outline_rounded,
-                      key: ValueKey(i <= cur), size: 30, color: i <= cur ? AppColors.accent : AppColors.textFaint),
+                  child: Icon(
+                      i <= cur
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      key: ValueKey(i <= cur),
+                      size: 30,
+                      color: i <= cur ? AppColors.accent : AppColors.textFaint),
                 ),
               ),
             ),
         ]);
       default:
-        final ctrl = _fieldCtrl.putIfAbsent(f.key, () => TextEditingController(text: '${_fields[f.key] ?? ''}'));
+        final ctrl = _fieldCtrl.putIfAbsent(f.key,
+            () => TextEditingController(text: '${_fields[f.key] ?? ''}'));
         final number = f.type == FieldType.number;
         return TextField(
           controller: ctrl,
-          keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : (f.type == FieldType.url ? TextInputType.url : TextInputType.text),
-          onChanged: (v) => _fields[f.key] = number ? (num.tryParse(v.replaceAll(',', '.')) ?? v) : v,
-          decoration: InputDecoration(labelText: f.unit == null ? f.label : '${f.label}, ${f.unit}'),
+          keyboardType: number
+              ? const TextInputType.numberWithOptions(decimal: true)
+              : (f.type == FieldType.url
+                  ? TextInputType.url
+                  : TextInputType.text),
+          onChanged: (v) => _fields[f.key] =
+              number ? (num.tryParse(v.replaceAll(',', '.')) ?? v) : v,
+          decoration: InputDecoration(
+              labelText: f.unit == null ? f.label : '${f.label}, ${f.unit}'),
         );
     }
   }
@@ -383,10 +469,17 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
           ],
         ),
         actions: [
-          if (widget.note != null) IconButton(tooltip: 'Удалить', icon: const Icon(Icons.delete_outline_rounded), onPressed: _delete),
+          if (widget.note != null)
+            IconButton(
+                tooltip: 'Удалить',
+                icon: const Icon(Icons.delete_outline_rounded),
+                onPressed: _delete),
           Padding(
             padding: const EdgeInsets.only(right: 10),
-            child: AppButton(label: 'Сохранить', style: AppButtonStyle.filled, onTap: _loading || _saving ? null : _save),
+            child: AppButton(
+                label: 'Сохранить',
+                style: AppButtonStyle.filled,
+                onTap: _loading || _saving ? null : _save),
           ),
         ],
       ),
@@ -400,9 +493,14 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
             children: [
               Reveal(
                 child: Row(children: [
-                  AppButton(label: k.name, icon: NoteKindIcons.of(k.id), onTap: _pickKind),
+                  AppButton(
+                      label: k.name,
+                      icon: NoteKindIcons.of(k.id),
+                      onTap: _pickKind),
                   const SizedBox(width: 8),
-                  Text('тип заметки', style: AppText.mono(size: 10.5, color: AppColors.textFaint)),
+                  Text('тип заметки',
+                      style:
+                          AppText.mono(size: 10.5, color: AppColors.textFaint)),
                 ]),
               ),
               const SizedBox(height: 14),
@@ -437,11 +535,14 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
                     ? const Padding(
                         padding: EdgeInsets.only(top: 10),
                         child: Row(children: [
-                          Icon(Icons.lock_outline_rounded, size: 15, color: AppColors.textDim),
+                          Icon(Icons.lock_outline_rounded,
+                              size: 15, color: AppColors.textDim),
                           SizedBox(width: 8),
                           Expanded(
-                            child: Text('Класс защищён: текст шифруется и открывается по отпечатку или PIN.',
-                                style: TextStyle(fontSize: 12.5, color: AppColors.textDim)),
+                            child: Text(
+                                'Класс защищён: текст шифруется и открывается по отпечатку или PIN.',
+                                style: TextStyle(
+                                    fontSize: 12.5, color: AppColors.textDim)),
                           ),
                         ]),
                       )
@@ -452,13 +553,19 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
                 curve: Motion.out,
                 alignment: Alignment.topLeft,
                 child: k.hasStatus
-                    ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        _caption('СТАТУС'),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          for (final s in NoteStatus.all)
-                            ChoiceChip(label: Text(NoteStatus.label(s)), selected: _status == s, onSelected: (_) => setState(() => _status = s)),
-                        ]),
-                      ])
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                            _caption('СТАТУС'),
+                            Wrap(spacing: 8, runSpacing: 8, children: [
+                              for (final s in NoteStatus.all)
+                                ChoiceChip(
+                                    label: Text(NoteStatus.label(s)),
+                                    selected: _status == s,
+                                    onSelected: (_) =>
+                                        setState(() => _status = s)),
+                            ]),
+                          ])
                     : const SizedBox(width: double.infinity),
               ),
               if (k.fields.isNotEmpty) ...[
@@ -466,11 +573,19 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
                 for (final f in k.fields)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      if (f.type == FieldType.choice || f.type == FieldType.rating)
-                        Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(f.label, style: const TextStyle(fontSize: 13, color: AppColors.textDim))),
-                      _fieldWidget(f),
-                    ]),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (f.type == FieldType.choice ||
+                              f.type == FieldType.rating)
+                            Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Text(f.label,
+                                    style: const TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.textDim))),
+                          _fieldWidget(f),
+                        ]),
                   ),
               ],
               _caption('ОСНОВНОЙ КЛАСС'),
@@ -494,15 +609,25 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
                       showCheckmark: false,
                       label: Text(c.name),
                       selected: _extraIds.contains(c.id),
-                      onSelected: (v) => setState(() => v ? _extraIds.add(c.id) : _extraIds.remove(c.id)),
+                      onSelected: (v) => setState(() =>
+                          v ? _extraIds.add(c.id) : _extraIds.remove(c.id)),
                     ),
               ]),
-              _caption(k.hasDate ? k.dateLabel.toUpperCase() : 'ДАТА И НАПОМИНАНИЯ'),
+              _caption(
+                  k.hasDate ? k.dateLabel.toUpperCase() : 'ДАТА И НАПОМИНАНИЯ'),
               Row(children: [
-                AppButton(label: _eventAt == null ? 'Добавить дату' : fmtDateTime(_eventAt!), icon: Icons.event_outlined, onTap: _pickDate),
+                AppButton(
+                    label: _eventAt == null
+                        ? 'Добавить дату'
+                        : fmtDateTime(_eventAt!),
+                    icon: Icons.event_outlined,
+                    onTap: _pickDate),
                 if (_eventAt != null) ...[
                   const SizedBox(width: 8),
-                  AppIconButton(icon: Icons.close_rounded, tooltip: 'Убрать дату', onTap: () => setState(() => _eventAt = null)),
+                  AppIconButton(
+                      icon: Icons.close_rounded,
+                      tooltip: 'Убрать дату',
+                      onTap: () => setState(() => _eventAt = null)),
                 ],
               ]),
               AnimatedSize(
@@ -511,33 +636,52 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
                 alignment: Alignment.topLeft,
                 child: _eventAt == null
                     ? const SizedBox(width: double.infinity)
-                    : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const SizedBox(height: 14),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          for (final e in _repeats.entries)
-                            ChoiceChip(label: Text(e.value), selected: _repeat == e.key, onSelected: (_) => setState(() => _repeat = e.key)),
-                        ]),
-                        const SizedBox(height: 14),
-                        Text('НАПОМНИТЬ', style: AppText.mono(size: 10.5, ls: 1.2, color: AppColors.textFaint)),
-                        const SizedBox(height: 8),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          ChoiceChip(label: const Text('как у класса'), selected: lead == null, onSelected: (_) => setState(() => _lead = null)),
-                          for (final e in _leads.entries)
-                            FilterChip(
-                              showCheckmark: false,
-                              label: Text(e.value),
-                              selected: lead != null && lead.contains(e.key),
-                              onSelected: (v) => setState(() {
-                                final cur = {...?_lead};
-                                v ? cur.add(e.key) : cur.remove(e.key);
-                                _lead = cur.toList()..sort((a, b) => b.compareTo(a));
-                              }),
-                            ),
-                        ]),
-                      ]),
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                            const SizedBox(height: 14),
+                            Wrap(spacing: 8, runSpacing: 8, children: [
+                              for (final e in _repeats.entries)
+                                ChoiceChip(
+                                    label: Text(e.value),
+                                    selected: _repeat == e.key,
+                                    onSelected: (_) =>
+                                        setState(() => _repeat = e.key)),
+                            ]),
+                            const SizedBox(height: 14),
+                            Text('НАПОМНИТЬ',
+                                style: AppText.mono(
+                                    size: 10.5,
+                                    ls: 1.2,
+                                    color: AppColors.textFaint)),
+                            const SizedBox(height: 8),
+                            Wrap(spacing: 8, runSpacing: 8, children: [
+                              ChoiceChip(
+                                  label: const Text('как у класса'),
+                                  selected: lead == null,
+                                  onSelected: (_) =>
+                                      setState(() => _lead = null)),
+                              for (final e in _leads.entries)
+                                FilterChip(
+                                  showCheckmark: false,
+                                  label: Text(e.value),
+                                  selected:
+                                      lead != null && lead.contains(e.key),
+                                  onSelected: (v) => setState(() {
+                                    final cur = {...?_lead};
+                                    v ? cur.add(e.key) : cur.remove(e.key);
+                                    _lead = cur.toList()
+                                      ..sort((a, b) => b.compareTo(a));
+                                  }),
+                                ),
+                            ]),
+                          ]),
               ),
               _caption('ДРУГИЕ СЛОВА ДЛЯ ПОИСКА'),
-              TextField(controller: _keywords, decoration: const InputDecoration(hintText: 'например: подъезд, вход, калитка')),
+              TextField(
+                  controller: _keywords,
+                  decoration: const InputDecoration(
+                      hintText: 'например: подъезд, вход, калитка')),
             ],
           ),
         ),
@@ -558,22 +702,26 @@ class _KindSheet extends StatelessWidget {
       minChildSize: .4,
       maxChildSize: .92,
       expand: false,
-      builder: (ctx, scroll) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-          border: Border(top: BorderSide(color: AppColors.line, width: .8)),
-        ),
+      builder: (ctx, scroll) => GlassSurface(
+        radius: 26,
         child: ListView(
           controller: scroll,
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
           children: [
-            Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(2)))),
+            Center(
+                child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                        color: AppColors.line,
+                        borderRadius: BorderRadius.circular(2)))),
             const SizedBox(height: 14),
             for (final g in KindGroup.values) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 14, bottom: 10),
-                child: Text(g.title.toUpperCase(), style: AppText.mono(size: 10.5, ls: 1.2, color: AppColors.textFaint)),
+                child: Text(g.title.toUpperCase(),
+                    style: AppText.mono(
+                        size: 10.5, ls: 1.2, color: AppColors.textFaint)),
               ),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final k in NoteKinds.inGroup(g))
@@ -581,15 +729,32 @@ class _KindSheet extends StatelessWidget {
                     onTap: () => Navigator.pop(context, k.id),
                     child: AnimatedContainer(
                       duration: Motion.fast,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 9),
                       decoration: ShapeDecoration(
-                        color: k.id == current ? AppColors.accent : const Color(0x0FFFFFFF),
-                        shape: StadiumBorder(side: BorderSide(color: k.id == current ? AppColors.accent : AppColors.line, width: .8)),
+                        color: k.id == current
+                            ? AppColors.accent
+                            : const Color(0x0FFFFFFF),
+                        shape: StadiumBorder(
+                            side: BorderSide(
+                                color: k.id == current
+                                    ? AppColors.accent
+                                    : AppColors.line,
+                                width: .8)),
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(NoteKindIcons.of(k.id), size: 17, color: k.id == current ? AppColors.space : AppColors.textDim),
+                        Icon(NoteKindIcons.of(k.id),
+                            size: 17,
+                            color: k.id == current
+                                ? AppColors.space
+                                : AppColors.textDim),
                         const SizedBox(width: 7),
-                        Text(k.name, style: TextStyle(fontSize: 13.5, color: k.id == current ? AppColors.space : AppColors.text)),
+                        Text(k.name,
+                            style: TextStyle(
+                                fontSize: 13.5,
+                                color: k.id == current
+                                    ? AppColors.space
+                                    : AppColors.text)),
                       ]),
                     ),
                   ),

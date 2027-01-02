@@ -2,10 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexus/data/models.dart';
 import 'package:nexus/domain/smart_add.dart';
 
-NoteClass cls(String id, String name) =>
-    NoteClass(id: id, name: name, color: 0, encrypted: false, parentIds: const []);
+NoteClass cls(String id, String name) => NoteClass(
+    id: id, name: name, color: 0, encrypted: false, parentIds: const []);
 
-Note note(String id, String title, String classId, {String kind = 'note'}) => Note(
+Note note(String id, String title, String classId, {String kind = 'note'}) =>
+    Note(
       id: id,
       title: title,
       body: '',
@@ -42,10 +43,15 @@ void main() {
     expect(s.title, 'День рождения Марека');
   });
 
-  test('money means an expense, a link means a link, a question mark a question', () {
-    expect(SmartAdd.analyze('купил хлеб за 120 руб', index, now).kindId, 'expense');
-    expect(SmartAdd.analyze('https://example.com/page', index, now).kindId, 'link');
-    expect(SmartAdd.analyze('как работает индекс?', index, now).kindId, 'question');
+  test(
+      'money means an expense, a link means a link, a question mark a question',
+      () {
+    expect(SmartAdd.analyze('купил хлеб за 120 руб', index, now).kindId,
+        'expense');
+    expect(SmartAdd.analyze('https://example.com/page', index, now).kindId,
+        'link');
+    expect(SmartAdd.analyze('как работает индекс?', index, now).kindId,
+        'question');
   });
 
   test('the class comes from the words of existing notes', () {
@@ -63,5 +69,63 @@ void main() {
     final s = SmartAdd.analyze('просто мысль без примет', index, now);
     expect(s.kindId, 'note');
     expect(s.eventAt, isNull);
+  });
+
+  test('offers a subclass when the matching parent has no fitting child', () {
+    final parent = cls('work', 'Работа');
+    final child = NoteClass(
+      id: 'clients',
+      name: 'Клиенты',
+      color: 0,
+      encrypted: false,
+      parentIds: const ['work'],
+    );
+    final hierarchy = SmartIndex([
+      parent,
+      child
+    ], [
+      note('1', 'Рабочее планирование', 'work'),
+      note('2', 'Клиенты обзор', 'clients'),
+    ]);
+
+    final suggestion = SmartAdd.analyze('#Работа планирование', hierarchy, now);
+
+    expect(suggestion.subclassParentId, 'work');
+  });
+
+  test('offers a subclass under a matching class with no children', () {
+    final parent = cls('work', 'Работа');
+    final hierarchy = SmartIndex([
+      parent
+    ], [
+      note('1', 'Рабочее планирование', 'work'),
+    ]);
+
+    final suggestion = SmartAdd.analyze('#Работа планирование', hierarchy, now);
+
+    expect(suggestion.subclassParentId, 'work');
+  });
+
+  test('does not offer a subclass when an existing child fits', () {
+    final parent = cls('work', 'Работа');
+    final child = NoteClass(
+      id: 'clients',
+      name: 'Клиенты',
+      color: 0,
+      encrypted: false,
+      parentIds: const ['work'],
+    );
+    final hierarchy = SmartIndex([
+      parent,
+      child
+    ], [
+      note('1', 'Рабочее планирование', 'work'),
+      note('2', 'Клиенты обзор', 'clients'),
+    ]);
+
+    final suggestion = SmartAdd.analyze('#Клиенты контакт', hierarchy, now);
+
+    expect(suggestion.bestClass?.classId, 'clients');
+    expect(suggestion.subclassParentId, isNull);
   });
 }

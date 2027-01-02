@@ -145,16 +145,12 @@ class _ClassDataPageState extends State<ClassDataPage> {
     final target = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
+      builder: (ctx) => GlassSurface(
         margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
         padding: const EdgeInsets.all(18),
+        radius: 26,
         constraints:
             BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .7),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: AppColors.line, width: .8),
-        ),
         child: SingleChildScrollView(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

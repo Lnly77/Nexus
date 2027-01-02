@@ -7,6 +7,7 @@ import '../domain/note_kinds.dart';
 import '../domain/smart_add.dart';
 import '../services/reminder_service.dart';
 import '../services/vault.dart';
+import 'create_subclass_dialog.dart';
 import 'format.dart';
 import 'note_editor.dart';
 import 'note_kind_icons.dart';
@@ -33,7 +34,7 @@ class _QuickAdd extends StatefulWidget {
 
 class _QuickAddState extends State<_QuickAdd> {
   final _ctrl = TextEditingController();
-  late final SmartIndex _index;
+  late SmartIndex _index;
   late final Map<String, String> _names;
   SmartSuggestion? _s;
   String? _chosen;
@@ -71,13 +72,36 @@ class _QuickAddState extends State<_QuickAdd> {
     return t.isEmpty ? null : SmartAdd.analyze(t, _index, DateTime.now());
   }
 
+  Future<void> _createSubclass() async {
+    final suggestion = _now();
+    final parentId = suggestion?.subclassParentId;
+    if (suggestion == null || parentId == null) return;
+    final parent = widget.repo.classes().firstWhere((c) => c.id == parentId);
+    final name = await askSubclassName(
+      context,
+      parentName: parent.name,
+      suggestedName: suggestion.title,
+    );
+    if (name == null || !mounted) return;
+    final id = widget.repo.createClass(name, [parentId]);
+    final classes = widget.repo.classes();
+    setState(() {
+      _names[id] = name;
+      _chosen = id;
+      _index = SmartIndex(classes, widget.repo.allNotes());
+      _s = SmartAdd.analyze(_ctrl.text, _index, DateTime.now());
+    });
+  }
+
   Future<void> _save() async {
     final s = _now();
     if (s == null || _saving) return;
     setState(() => _saving = true);
-    final classId = _chosen ?? s.bestClass?.classId ?? widget.repo.inboxClassId();
+    final classId =
+        _chosen ?? s.bestClass?.classId ?? widget.repo.inboxClassId();
     var body = s.body;
-    if (body.isNotEmpty && widget.repo.requiresEncryption([classId])) body = await Vault.instance.encrypt(body);
+    if (body.isNotEmpty && widget.repo.requiresEncryption([classId]))
+      body = await Vault.instance.encrypt(body);
     widget.repo.saveNote(
       title: s.title.isEmpty ? _ctrl.text.trim().split('\n').first : s.title,
       body: body,
@@ -86,7 +110,8 @@ class _QuickAddState extends State<_QuickAdd> {
       eventAt: s.eventAt,
       repeat: s.repeat,
     );
-    if (s.eventAt != null) unawaited(ReminderService.instance.requestPermission());
+    if (s.eventAt != null)
+      unawaited(ReminderService.instance.requestPermission());
     if (mounted) Navigator.pop(context);
   }
 
@@ -113,20 +138,19 @@ class _QuickAddState extends State<_QuickAdd> {
     final classId = _chosen ?? s?.bestClass?.classId;
     final kind = s == null ? null : NoteKinds.byId(s.kindId);
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: GlassSurface(
         margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: AppColors.line, width: .8),
-        ),
+        radius: 26,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('БЫСТРАЯ ЗАМЕТКА', style: AppText.mono(size: 10.5, ls: 1.2, color: AppColors.textFaint)),
+            Text('БЫСТРАЯ ЗАМЕТКА',
+                style: AppText.mono(
+                    size: 10.5, ls: 1.2, color: AppColors.textFaint)),
             const SizedBox(height: 10),
             TextField(
               controller: _ctrl,
@@ -134,7 +158,8 @@ class _QuickAddState extends State<_QuickAdd> {
               minLines: 1,
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(hintText: 'Например: позвонить маме завтра в 9'),
+              decoration: const InputDecoration(
+                  hintText: 'Например: позвонить маме завтра в 9'),
             ),
             AnimatedSize(
               duration: Motion.base,
@@ -144,24 +169,56 @@ class _QuickAddState extends State<_QuickAdd> {
                   ? const SizedBox(width: double.infinity)
                   : Padding(
                       padding: const EdgeInsets.only(top: 12),
-                      child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                        _pill(NoteKindIcons.of(kind!.id), kind.name, true),
-                        if (s.eventAt != null) _pill(Icons.event_outlined, fmtDateTime(s.eventAt!) + (s.repeat == 'none' ? '' : ' · повтор'), true),
-                        for (final g in s.classes)
-                          ChoiceChip(
-                            label: Text(_names[g.classId] ?? ''),
-                            selected: classId == g.classId,
-                            onSelected: (_) => setState(() => _chosen = g.classId),
-                          ),
-                        if (s.classes.isEmpty) _pill(Icons.inbox_outlined, 'Входящие', true),
-                      ]),
+                      child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _pill(NoteKindIcons.of(kind!.id), kind.name, true),
+                            if (s.eventAt != null)
+                              _pill(
+                                  Icons.event_outlined,
+                                  fmtDateTime(s.eventAt!) +
+                                      (s.repeat == 'none' ? '' : ' · повтор'),
+                                  true),
+                            for (final g in s.classes)
+                              ChoiceChip(
+                                label: Text(_names[g.classId] ?? ''),
+                                selected: classId == g.classId,
+                                onSelected: (_) =>
+                                    setState(() => _chosen = g.classId),
+                              ),
+                            if (_chosen != null &&
+                                !s.classes.any((g) => g.classId == _chosen))
+                              ChoiceChip(
+                                label:
+                                    Text(_names[_chosen] ?? 'Новый подкласс'),
+                                selected: true,
+                                onSelected: null,
+                              ),
+                            if (s.classes.isEmpty)
+                              _pill(Icons.inbox_outlined, 'Входящие', true),
+                            if (s.subclassParentId != null)
+                              AppButton(
+                                label: 'Создать подкласс',
+                                icon: Icons.create_new_folder_outlined,
+                                onTap: _createSubclass,
+                              ),
+                          ]),
                     ),
             ),
             const SizedBox(height: 14),
             Row(children: [
-              AppButton(label: 'Подробнее', style: AppButtonStyle.ghost, onTap: _more),
+              AppButton(
+                  label: 'Подробнее',
+                  style: AppButtonStyle.ghost,
+                  onTap: _more),
               const Spacer(),
-              AppButton(label: 'Сохранить', icon: Icons.check_rounded, style: AppButtonStyle.filled, onTap: s == null || _saving ? null : _save),
+              AppButton(
+                  label: 'Сохранить',
+                  icon: Icons.check_rounded,
+                  style: AppButtonStyle.filled,
+                  onTap: s == null || _saving ? null : _save),
             ]),
           ],
         ),
@@ -173,7 +230,8 @@ class _QuickAddState extends State<_QuickAdd> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: ShapeDecoration(
           color: const Color(0x14FFFFFF),
-          shape: const StadiumBorder(side: BorderSide(color: AppColors.line, width: .8)),
+          shape: const StadiumBorder(
+              side: BorderSide(color: AppColors.line, width: .8)),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 16, color: AppColors.textDim),

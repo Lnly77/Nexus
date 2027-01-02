@@ -316,14 +316,10 @@ class _ClassesPageState extends State<ClassesPage> {
     final extra = c.parentIds.length > 1
         ? ' · ещё в: ${c.parentIds.skip(1).map((p) => _classes.where((x) => x.id == p).firstOrNull?.name ?? '').join(', ')}'
         : '';
-    return Container(
+    return GlassSurface(
       margin: EdgeInsets.only(left: depth * 18.0, bottom: 8),
       padding: const EdgeInsets.only(left: 16, right: 4),
-      decoration: BoxDecoration(
-        color: const Color(0x0DFFFFFF),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.line, width: .8),
-      ),
+      radius: 18,
       child: Row(
         children: [
           Expanded(

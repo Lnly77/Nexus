@@ -35,7 +35,7 @@ class AppDatabase {
   }
 
   /// The newest schema version this code knows.
-  static const latestVersion = 4;
+  static const latestVersion = 6;
 
   /// Writes a consistent copy of the database to [file] (replacing it).
   void backupTo(String file) {
@@ -107,6 +107,22 @@ class AppDatabase {
         db.execute(sql);
       }
       db.execute('PRAGMA user_version = 4');
+    }
+    if (version < 5) {
+      for (final sql in _schemaV5) {
+        db.execute(sql);
+      }
+      db.execute('PRAGMA user_version = 5');
+    }
+    if (version < 6) {
+      for (final sql in _schemaV6) {
+        db.execute(sql);
+      }
+      db.execute(
+        "INSERT INTO app_state(key, value) "
+        "SELECT 'classes_seeded', '1' WHERE EXISTS (SELECT 1 FROM classes)",
+      );
+      db.execute('PRAGMA user_version = 6');
     }
   }
 
@@ -247,6 +263,30 @@ const _schemaV4 = <String>[
     payload TEXT NOT NULL,
     summary TEXT NOT NULL,
     status  TEXT NOT NULL DEFAULT 'pending'
+  )
+  ''',
+];
+
+/// v5: private local search history and saved queries.
+const _schemaV5 = <String>[
+  '''
+  CREATE TABLE search_records (
+    query      TEXT PRIMARY KEY,
+    is_saved   INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    last_used  INTEGER NOT NULL,
+    use_count  INTEGER NOT NULL DEFAULT 1
+  )
+  ''',
+  'CREATE INDEX idx_search_records_saved_used ON search_records(is_saved, last_used DESC)',
+];
+
+/// v6: persistent state for intentionally empty class collections.
+const _schemaV6 = <String>[
+  '''
+  CREATE TABLE app_state (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
   )
   ''',
 ];

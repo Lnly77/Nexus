@@ -81,6 +81,40 @@ class _SettingsPageState extends State<SettingsPage> {
             '${r.approximate == 0 ? '' : ', повторы упрощены у ${r.approximate}'}');
       });
 
+  Future<void> _clearAll() async {
+    if (_busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.danger),
+        title: const Text('Удалить все заметки и классы?'),
+        content: const Text(
+          'Все заметки, классы и связанные с ними данные будут удалены без возможности восстановления.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: AppColors.space,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Удалить всё'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _run(() async {
+      widget.repo.clearAllNotesAndClasses();
+      await ReminderService.instance.sync(widget.repo);
+      if (mounted) _toast('Все заметки и классы удалены');
+    });
+  }
+
   Widget _caption(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 26, 4, 10),
         child: Text(t,
@@ -92,14 +126,10 @@ class _SettingsPageState extends State<SettingsPage> {
     return Pressable(
       scale: .98,
       onTap: onTap,
-      child: Container(
+      child: GlassSurface(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: const Color(0x0DFFFFFF),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.line, width: .8),
-        ),
+        radius: 18,
         child: Row(
           children: [
             Icon(icon, size: 22, color: AppColors.textDim),
@@ -182,6 +212,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   'Импорт из папки',
                   'Читает такую же папку. Побеждает более новая копия.',
                   _import),
+              _tile(
+                Icons.delete_sweep_outlined,
+                'Удалить все заметки и классы',
+                'Безвозвратно очистить содержимое Nexus',
+                _clearAll,
+              ),
               _caption('ИМПОРТ'),
               _tile(
                   Icons.calendar_month_outlined,

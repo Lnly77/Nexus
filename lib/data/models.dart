@@ -107,6 +107,19 @@ class NoteLink {
   final bool outgoing;
 }
 
+/// A recent or saved local search.
+class SearchRecord {
+  const SearchRecord({
+    required this.query,
+    required this.isSaved,
+    required this.lastUsed,
+  });
+
+  final String query;
+  final bool isSaved;
+  final DateTime lastUsed;
+}
+
 /// One thing an external AI did, with the state of the note before (to undo).
 class AiLogEntry {
   const AiLogEntry({

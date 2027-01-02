@@ -25,6 +25,21 @@ void main() {
   });
 
   group('class graph', () {
+    t('clearing notes and classes stays empty after seeding is checked again',
+        () {
+      repo.seedIfEmpty();
+      final classId = repo.classes().first.id;
+      repo.saveNote(title: 'Удалить', body: '', primaryClassId: classId);
+
+      repo.clearAllNotesAndClasses();
+
+      expect(repo.allNotes(includeArchived: true), isEmpty);
+      expect(repo.search('удалить'), isEmpty);
+      expect(repo.classes(), isEmpty);
+      repo.seedIfEmpty();
+      expect(repo.classes(), isEmpty);
+    });
+
     t('a class cannot become a child of its own descendant', () {
       final a = repo.createClass('A', const []);
       final b = repo.createClass('B', [a]);
@@ -91,6 +106,38 @@ void main() {
       repo.saveNote(title: 'пароль', body: 'тайноеслово', primaryClassId: a);
       expect(repo.search('тайноеслово'), isEmpty);
       expect(repo.search('пароль'), hasLength(1));
+    });
+  });
+
+  group('search history', () {
+    t('deduplicates history, toggles saved queries, and deletes entries', () {
+      repo.recordSearch('  домофон  ');
+      repo.recordSearch('домофон');
+      expect(repo.searchRecords(saved: false), hasLength(1));
+
+      expect(repo.toggleSavedSearch('домофон'), isTrue);
+      expect(repo.isSearchSaved('домофон'), isTrue);
+      expect(repo.searchRecords(saved: true).single.query, 'домофон');
+      expect(repo.searchRecords(saved: false), isEmpty);
+
+      repo.recordSearch('домофон');
+      expect(repo.searchRecords(saved: true), hasLength(1));
+      expect(repo.toggleSavedSearch('домофон'), isFalse);
+      expect(repo.searchRecords(saved: false), hasLength(1));
+
+      repo.deleteSearchRecord('домофон');
+      expect(repo.searchRecords(saved: false), isEmpty);
+      expect(repo.searchRecords(saved: true), isEmpty);
+    });
+
+    t('keeps bounded recent history without pruning saved searches', () {
+      repo.toggleSavedSearch('важный запрос');
+      for (var i = 0; i < 35; i++) {
+        repo.recordSearch('запрос $i');
+      }
+
+      expect(repo.searchRecords(saved: false), hasLength(30));
+      expect(repo.searchRecords(saved: true).single.query, 'важный запрос');
     });
   });
 

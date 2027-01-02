@@ -60,6 +60,7 @@ class _GalaxyPageState extends State<GalaxyPage>
   List<Note> _results = const [];
   List<String> _explain = const [];
   bool _searching = false;
+  bool _groupByType = false;
 
   @override
   void initState() {
@@ -70,7 +71,7 @@ class _GalaxyPageState extends State<GalaxyPage>
     ReminderService.instance.changes.addListener(_onExternalChange);
     WidgetsBinding.instance.addObserver(this);
     // Labels are cached; drop the cache once the font has really loaded.
-    GoogleFonts.pendingFonts([AppText.mono(), GoogleFonts.manrope()]).then((_) {
+    GoogleFonts.pendingFonts([AppText.mono(), GoogleFonts.onest()]).then((_) {
       if (mounted) _GalaxyPainter._tpCache.clear();
     });
   }
@@ -163,13 +164,9 @@ class _GalaxyPageState extends State<GalaxyPage>
     final pick = await showModalBottomSheet<int>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
+      builder: (ctx) => GlassSurface(
         margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppColors.line, width: .8),
-        ),
+        radius: 24,
         child: SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -207,6 +204,142 @@ class _GalaxyPageState extends State<GalaxyPage>
       builder: (_) => HomePage(repo: widget.repo),
     ));
     if (mounted) _reload();
+  }
+
+  Future<void> _openSearchRecords() async {
+    var showSaved = true;
+    final query = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final records =
+              widget.repo.searchRecords(saved: showSaved, limit: 100);
+          final size = MediaQuery.of(ctx).size;
+          return SizedBox(
+            height: size.height * .72,
+            child: GlassSurface(
+              margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+              radius: 26,
+              child: SafeArea(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              showSaved
+                                  ? 'Сохранённые запросы'
+                                  : 'История поиска',
+                              style: Theme.of(ctx).textTheme.titleLarge,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Закрыть',
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment(
+                            value: true,
+                            icon: Icon(Icons.bookmark_outline_rounded),
+                            label: Text('Сохранённые'),
+                          ),
+                          ButtonSegment(
+                            value: false,
+                            icon: Icon(Icons.history_rounded),
+                            label: Text('История'),
+                          ),
+                        ],
+                        selected: {showSaved},
+                        onSelectionChanged: (selected) =>
+                            setSheet(() => showSaved = selected.first),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: records.isEmpty
+                          ? Center(
+                              child: Text(
+                                showSaved
+                                    ? 'Сохранённых запросов пока нет'
+                                    : 'История пока пуста',
+                                style:
+                                    const TextStyle(color: AppColors.textDim),
+                              ),
+                            )
+                          : ListView.separated(
+                              itemCount: records.length,
+                              separatorBuilder: (_, __) =>
+                                  const Divider(height: 1),
+                              itemBuilder: (ctx, index) {
+                                final record = records[index];
+                                return ListTile(
+                                  leading: Icon(
+                                    record.isSaved
+                                        ? Icons.bookmark_rounded
+                                        : Icons.history_rounded,
+                                    color: AppColors.textDim,
+                                  ),
+                                  title: Text(
+                                    record.query,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  onTap: () => Navigator.pop(ctx, record.query),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        tooltip: record.isSaved
+                                            ? 'Убрать из сохранённых'
+                                            : 'Сохранить запрос',
+                                        onPressed: () {
+                                          widget.repo
+                                              .toggleSavedSearch(record.query);
+                                          setSheet(() {});
+                                        },
+                                        icon: Icon(record.isSaved
+                                            ? Icons.bookmark_remove_outlined
+                                            : Icons.bookmark_add_outlined),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Удалить запрос',
+                                        onPressed: () {
+                                          widget.repo
+                                              .deleteSearchRecord(record.query);
+                                          setSheet(() {});
+                                        },
+                                        icon: const Icon(
+                                            Icons.delete_outline_rounded),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (query == null || !mounted) return;
+    _search.text = query;
+    widget.repo.recordSearch(query);
+    setState(() => _runSearch(query));
   }
 
   // ------------------------------------------------------------------ input
@@ -509,17 +642,23 @@ class _GalaxyPageState extends State<GalaxyPage>
               child: TextField(
                 controller: _search,
                 onChanged: (q) => setState(() => _runSearch(q)),
+                onSubmitted: widget.repo.recordSearch,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: 'Найти заметку',
-                  fillColor: const Color(0xE6141619),
+                  fillColor: AppColors.glass,
                   prefixIcon: const Icon(Icons.search_rounded,
                       size: 20, color: AppColors.textDim),
                   suffixIcon: AnimatedSwitcher(
                     duration: Motion.fast,
                     child: _search.text.isEmpty
-                        ? const SizedBox(
-                            key: ValueKey('empty'), width: 0, height: 0)
+                        ? IconButton(
+                            key: const ValueKey('history'),
+                            tooltip: 'История и сохранённые запросы',
+                            icon: const Icon(Icons.history_rounded,
+                                size: 18, color: AppColors.textDim),
+                            onPressed: _openSearchRecords,
+                          )
                         : IconButton(
                             key: const ValueKey('clear'),
                             icon: const Icon(Icons.close_rounded,
@@ -567,17 +706,55 @@ class _GalaxyPageState extends State<GalaxyPage>
   }
 
   Widget _resultChips() {
+    final grouped = <String, List<Note>>{};
+    final classNames = {
+      for (final c in widget.repo.classes()) c.id: c.name,
+    };
+    for (final note in _results) {
+      final label = _groupByType
+          ? NoteKinds.byId(note.kind).name
+          : classNames[note.primaryClassId] ?? 'Без класса';
+      (grouped[label] ??= []).add(note);
+    }
+    final query = _search.text.trim();
+    final isSaved = widget.repo.isSearchSaved(query);
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _results.isEmpty
-                ? 'НИЧЕГО НЕ НАЙДЕНО'
-                : 'НАЙДЕНО · ${_results.length}',
-            style:
-                AppText.mono(size: 10.5, ls: 1.2, color: AppColors.textFaint),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _results.isEmpty
+                      ? 'НИЧЕГО НЕ НАЙДЕНО'
+                      : 'НАЙДЕНО · ${_results.length}',
+                  style: AppText.mono(
+                      size: 10.5, ls: 1.2, color: AppColors.textFaint),
+                ),
+              ),
+              if (query.isNotEmpty)
+                IconButton(
+                  tooltip: isSaved
+                      ? 'Убрать из сохранённых запросов'
+                      : 'Сохранить этот запрос',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    widget.repo.toggleSavedSearch(query);
+                    widget.repo.recordSearch(query);
+                    setState(() {});
+                  },
+                  icon: Icon(
+                    isSaved
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_add_outlined,
+                    color: isSaved ? AppColors.accent : AppColors.textDim,
+                    size: 20,
+                  ),
+                ),
+            ],
           ),
           if (_explain.isNotEmpty) ...[
             const SizedBox(height: 6),
@@ -596,26 +773,73 @@ class _GalaxyPageState extends State<GalaxyPage>
                 ),
             ]),
           ],
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (var i = 0; i < math.min(8, _results.length); i++)
-                Reveal(
-                  key: ValueKey(_results[i].id),
-                  delay: Duration(milliseconds: 35 * i),
-                  dy: 6,
-                  child: AppChip(
-                    label: _results[i].title,
-                    onTap: () {
-                      final k = _scene.noteIndex[_results[i].id];
-                      if (k != null) _select(_Sel(_Kind.note, k));
-                    },
-                  ),
+          if (_results.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('По классу'),
+                  selected: !_groupByType,
+                  onSelected: (_) => setState(() => _groupByType = false),
                 ),
-            ],
-          ),
+                ChoiceChip(
+                  label: const Text('По типу'),
+                  selected: _groupByType,
+                  onSelected: (_) => setState(() => _groupByType = true),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 190),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final group in grouped.entries) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 7, bottom: 4),
+                        child: Text(
+                          '${group.key} · ${group.value.length}',
+                          style: AppText.mono(
+                              size: 10.5, ls: .2, color: AppColors.textDim),
+                        ),
+                      ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final note in group.value.take(5))
+                            AppChip(
+                              key: ValueKey('search-${note.id}'),
+                              label: note.title,
+                              onTap: () {
+                                widget.repo.recordSearch(query);
+                                final index = _scene.noteIndex[note.id];
+                                if (index != null) {
+                                  _select(_Sel(_Kind.note, index));
+                                }
+                              },
+                            ),
+                          if (group.value.length > 5)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 8),
+                              child: Text(
+                                '+${group.value.length - 5}',
+                                style: const TextStyle(
+                                    color: AppColors.textFaint, fontSize: 12),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

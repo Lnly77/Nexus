@@ -59,14 +59,22 @@ class Repository {
   /// Creates the few broad root classes on first launch. Narrow classes
   /// (for example "GitHub projects") are created by the user later.
   void seedIfEmpty() {
+    final seeded = _db.select(
+      "SELECT value FROM app_state WHERE key = 'classes_seeded'",
+    );
+    if (seeded.isNotEmpty) return;
     final count =
         _db.select('SELECT COUNT(*) AS c FROM classes').first['c'] as int;
-    if (count > 0) return;
     _tx(() {
-      _insertClass('События', const [], 0xFFFFD9A0, false);
-      _insertClass('Доступы', const [], 0xFFA8E0C8, true);
-      _insertClass('Знания', const [], 0xFF9BB7FF, false);
-      _insertClass('Проекты', const [], 0xFFD0C4FF, false);
+      if (count == 0) {
+        _insertClass('События', const [], 0xFFFFD9A0, false);
+        _insertClass('Доступы', const [], 0xFFA8E0C8, true);
+        _insertClass('Знания', const [], 0xFF9BB7FF, false);
+        _insertClass('Проекты', const [], 0xFFD0C4FF, false);
+      }
+      _db.execute(
+        "INSERT INTO app_state(key, value) VALUES ('classes_seeded', '1')",
+      );
     });
   }
 
@@ -251,6 +259,19 @@ class Repository {
     });
   }
 
+  /// Permanently removes notes, classes, and their dependent records.
+  void clearAllNotesAndClasses() {
+    _tx(() {
+      _db.execute('DELETE FROM notes_fts');
+      _db.execute('DELETE FROM notes');
+      _db.execute('DELETE FROM classes');
+      _db.execute(
+        "INSERT INTO app_state(key, value) VALUES ('classes_seeded', '1') "
+        "ON CONFLICT(key) DO UPDATE SET value = '1'",
+      );
+    });
+  }
+
   /// All notes with two queries in total (not one per note), so it stays fast
   /// with thousands of notes.
   List<Note> allNotes({bool includeArchived = false}) {
@@ -413,6 +434,86 @@ class Repository {
       if (f.freeText.isNotEmpty) 'Слова: ${f.freeText}'
     ];
     return SmartSearchResult(found, explain);
+  }
+
+  /// Adds or updates a local history entry. Repeated searches keep one row
+  /// and move it to the top without changing whether it is saved.
+  void recordSearch(String raw) {
+    final query = raw.trim();
+    if (query.isEmpty) return;
+    final at = _now();
+    _tx(() {
+      _db.execute(
+        'INSERT INTO search_records(query, created_at, last_used) '
+        'VALUES (?, ?, ?) '
+        'ON CONFLICT(query) DO UPDATE SET last_used = excluded.last_used, '
+        'use_count = search_records.use_count + 1',
+        [query, at, at],
+      );
+      _pruneSearchHistory();
+    });
+  }
+
+  /// Recent history and saved searches are stored locally in the app database.
+  List<SearchRecord> searchRecords({required bool saved, int limit = 30}) {
+    final rows = _db.select(
+      'SELECT query, is_saved, last_used FROM search_records '
+      'WHERE is_saved = ? ORDER BY last_used DESC LIMIT ?',
+      [saved ? 1 : 0, limit.clamp(1, 100)],
+    );
+    return [
+      for (final row in rows)
+        SearchRecord(
+          query: row['query'] as String,
+          isSaved: (row['is_saved'] as int) == 1,
+          lastUsed:
+              DateTime.fromMillisecondsSinceEpoch(row['last_used'] as int),
+        ),
+    ];
+  }
+
+  bool isSearchSaved(String raw) {
+    final rows = _db.select(
+        'SELECT is_saved FROM search_records WHERE query = ?', [raw.trim()]);
+    return rows.isNotEmpty && (rows.first['is_saved'] as int) == 1;
+  }
+
+  /// Saves an existing or new query; tapping it again removes it from saved.
+  bool toggleSavedSearch(String raw) {
+    final query = raw.trim();
+    if (query.isEmpty) return false;
+    final at = _now();
+    return _tx(() {
+      final rows = _db.select(
+          'SELECT is_saved FROM search_records WHERE query = ?', [query]);
+      if (rows.isEmpty) {
+        _db.execute(
+          'INSERT INTO search_records(query, is_saved, created_at, last_used) '
+          'VALUES (?, 1, ?, ?)',
+          [query, at, at],
+        );
+        return true;
+      }
+      final saved = (rows.first['is_saved'] as int) != 1;
+      _db.execute(
+        'UPDATE search_records SET is_saved = ?, last_used = ? WHERE query = ?',
+        [saved ? 1 : 0, at, query],
+      );
+      _pruneSearchHistory();
+      return saved;
+    });
+  }
+
+  void deleteSearchRecord(String query) {
+    _db.execute('DELETE FROM search_records WHERE query = ?', [query]);
+  }
+
+  void _pruneSearchHistory() {
+    _db.execute(
+      'DELETE FROM search_records WHERE is_saved = 0 AND query NOT IN ('
+      'SELECT query FROM search_records WHERE is_saved = 0 '
+      'ORDER BY last_used DESC LIMIT 30)',
+    );
   }
 
   /// Finds notes whose words are close to the query words (typos, a missing

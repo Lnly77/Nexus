@@ -1,22 +1,23 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Design system: dark minimalism. Near-black surfaces, hairline borders, one
-/// silver accent, no shadows and no ripples. Everything that appears, changes
-/// or disappears is animated with the same few durations and curves.
+/// Design system: restrained dark glass, a cool accent, and spring-weighted
+/// motion. Shared tokens keep surfaces and interactions consistent.
 
 class AppColors {
-  static const space = Color(0xFF0B0C0F); // background of the map
-  static const surface = Color(0xFF141619);
-  static const surfaceHi = Color(0xFF1D2025);
-  static const line = Color(0xFF272A31);
+  static const space = Color(0xFF090B10);
+  static const surface = Color(0xFF131722);
+  static const surfaceHi = Color(0xFF1B2230);
+  static const glass = Color(0xC9141720);
+  static const line = Color(0xFF2A3040);
   static const text = Color(0xFFE9EBEF);
   static const textDim = Color(0xFF9096A2);
   static const textFaint = Color(0xFF60666F);
-  static const accent = Color(0xFFE9EDF5); // silver
+  static const accent = Color(0xFFD8E2FF);
   static const danger = Color(0xFFE5857F);
 }
 
@@ -25,6 +26,7 @@ class Motion {
   static const base = Duration(milliseconds: 260);
   static const slow = Duration(milliseconds: 420);
   static const out = Curves.easeOutCubic;
+  static const spring = Curves.easeOutBack;
   static const inOut = Curves.easeInOutCubic;
   static const emphasized = Curves.easeInOutCubicEmphasized;
 }
@@ -57,6 +59,10 @@ class _FadeRiseTransitions extends PageTransitionsBuilder {
       Widget child) {
     final curved = CurvedAnimation(
         parent: animation, curve: Motion.out, reverseCurve: Curves.easeInCubic);
+    final slide = CurvedAnimation(
+        parent: animation,
+        curve: Motion.spring,
+        reverseCurve: Curves.easeInCubic);
     // "Reduce motion" in the system settings: only a fade, no movement.
     if (MediaQuery.of(context).disableAnimations)
       return FadeTransition(opacity: curved, child: child);
@@ -64,7 +70,7 @@ class _FadeRiseTransitions extends PageTransitionsBuilder {
       opacity: curved,
       child: SlideTransition(
         position: Tween(begin: const Offset(0, .035), end: Offset.zero)
-            .animate(curved),
+            .animate(slide),
         child: child,
       ),
     );
@@ -74,7 +80,7 @@ class _FadeRiseTransitions extends PageTransitionsBuilder {
 class AppTheme {
   static ThemeData dark() {
     final base = ThemeData(brightness: Brightness.dark, useMaterial3: true);
-    final text = GoogleFonts.manropeTextTheme(base.textTheme)
+    final text = GoogleFonts.onestTextTheme(base.textTheme)
         .apply(bodyColor: AppColors.text, displayColor: AppColors.text);
     OutlineInputBorder border(Color c, [double w = .8]) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(24),
@@ -243,8 +249,53 @@ class _PressableState extends State<Pressable> {
               ? widget.scale
               : 1,
           duration: _down ? Motion.fast : Motion.base,
-          curve: _down ? Motion.out : Curves.easeOutBack,
+          curve: _down ? Motion.out : Motion.spring,
           child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+class GlassSurface extends StatelessWidget {
+  const GlassSurface({
+    super.key,
+    required this.child,
+    this.margin,
+    this.padding,
+    this.constraints,
+    this.radius = 20,
+    this.tint = AppColors.glass,
+    this.blur = 18,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry? margin;
+  final EdgeInsetsGeometry? padding;
+  final BoxConstraints? constraints;
+  final double radius;
+  final Color tint;
+  final double blur;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(radius);
+    return Container(
+      margin: margin,
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+          child: Container(
+            constraints: constraints,
+            padding: padding,
+            decoration: BoxDecoration(
+              color: tint,
+              borderRadius: borderRadius,
+              border: Border.all(color: AppColors.line, width: .8),
+            ),
+            child: child,
+          ),
         ),
       ),
     );
@@ -451,12 +502,13 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     if (MediaQuery.of(context).disableAnimations) return widget.child;
     final a = CurvedAnimation(parent: _c, curve: Motion.out);
+    final spring = CurvedAnimation(parent: _c, curve: Motion.spring);
     return AnimatedBuilder(
-      animation: a,
+      animation: Listenable.merge([a, spring]),
       builder: (_, child) => Opacity(
         opacity: a.value,
         child: Transform.translate(
-            offset: Offset(0, (1 - a.value) * widget.dy), child: child),
+            offset: Offset(0, (1 - spring.value) * widget.dy), child: child),
       ),
       child: widget.child,
     );

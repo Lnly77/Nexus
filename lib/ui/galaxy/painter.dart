@@ -51,12 +51,20 @@ class _GalaxyPainter extends CustomPainter {
     return _tpCache.putIfAbsent(key, () {
       final base = mono
           ? AppText.mono(size: sz, color: _w(alpha), ls: ls)
-          : GoogleFonts.manrope(fontSize: sz, color: _w(alpha), letterSpacing: ls, fontWeight: w);
+          : GoogleFonts.onest(
+              fontSize: sz,
+              color: _w(alpha),
+              letterSpacing: ls,
+              fontWeight: w,
+            );
       return TextPainter(
         text: TextSpan(
           text: text,
           style: base.copyWith(
-            shadows: const [Shadow(blurRadius: 6, color: Colors.black), Shadow(blurRadius: 2, color: Colors.black)],
+            shadows: const [
+              Shadow(blurRadius: 6, color: Colors.black),
+              Shadow(blurRadius: 2, color: Colors.black)
+            ],
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -64,7 +72,8 @@ class _GalaxyPainter extends CustomPainter {
     });
   }
 
-  Color _argb(int rgb, double a) => Color(((a.clamp(0.0, 1.0) * 255).round() << 24) | (rgb & 0xFFFFFF));
+  Color _argb(int rgb, double a) =>
+      Color(((a.clamp(0.0, 1.0) * 255).round() << 24) | (rgb & 0xFFFFFF));
 
   /// Hubs and clusters that contain search hits (cached per search result).
   void _prepareHits() {
@@ -102,8 +111,11 @@ class _GalaxyPainter extends CustomPainter {
     if (_tmp.length < sn * 2) _tmp = Float32List(sn * 2);
     var k = 0;
     for (var i = 0; i < sn; i++) {
-      if (cam.project(cam.px + s.stars[i * 3] * 600, cam.py + s.stars[i * 3 + 1] * 600,
-          cam.pz + s.stars[i * 3 + 2] * 600, o)) {
+      if (cam.project(
+          cam.px + s.stars[i * 3] * 600,
+          cam.py + s.stars[i * 3 + 1] * 600,
+          cam.pz + s.stars[i * 3 + 2] * 600,
+          o)) {
         _tmp[k++] = o[0];
         _tmp[k++] = o[1];
       }
@@ -142,7 +154,9 @@ class _GalaxyPainter extends CustomPainter {
         c.sx = o[0];
         c.sy = o[1];
         c.sz = o[2];
-        c.rad = ((.5 + .1 * math.sqrt(c.count + 1)) * f / c.sz).clamp(3.5, 26.0).toDouble() *
+        c.rad = ((.5 + .1 * math.sqrt(c.count + 1)) * f / c.sz)
+                .clamp(3.5, 26.0)
+                .toDouble() *
             (c.parent < 0 ? 1.0 : .82);
       }
     }
@@ -224,7 +238,8 @@ class _GalaxyPainter extends CustomPainter {
       canvas.drawLine(Offset(o[0], o[1]), Offset(p2[0], p2[1]), linkPaint);
       for (var bi = 0; bi < 2; bi++) {
         final u = (t * .05 + li * .31 + bi * .5) % 1.0;
-        if (!cam.project(ax + (bx - ax) * u, 0, az + (bz - az) * u, o)) continue;
+        if (!cam.project(ax + (bx - ax) * u, 0, az + (bz - az) * u, o))
+          continue;
         final at = Offset(o[0], o[1]);
         canvas.drawCircle(
           at,
@@ -243,7 +258,8 @@ class _GalaxyPainter extends CustomPainter {
       ..color = _w(.34);
     for (final l in s.cross) {
       final a = s.classes[l[0]], b = s.classes[l[1]];
-      if (a.vis && b.vis) canvas.drawLine(Offset(a.sx, a.sy), Offset(b.sx, b.sy), crossPaint);
+      if (a.vis && b.vis)
+        canvas.drawLine(Offset(a.sx, a.sy), Offset(b.sx, b.sy), crossPaint);
     }
 
     // ---- notes: world and screen place, one batched sprite draw
@@ -274,16 +290,25 @@ class _GalaxyPainter extends CustomPainter {
       n.sx = o[0];
       n.sy = o[1];
       n.sz = o[2];
-      if (n.sx < -20 || n.sx > size.width + 20 || n.sy < -20 || n.sy > size.height + 20) continue;
+      if (n.sx < -20 ||
+          n.sx > size.width + 20 ||
+          n.sy < -20 ||
+          n.sy > size.height + 20) continue;
 
       final hit = m != null && m.contains(n.n.id);
       var dim = m == null ? 1.0 : (hit ? 1.0 : .12);
       if (sel != null && sel.kind != _Kind.core) {
         final same = n.cluster == selCluster;
-        final inSub = selSub != null && n.hub >= 0 && selSub.contains(s.classes[n.hub].c.id);
-        dim *= selSub != null ? (inSub ? 1.0 : (same ? .55 : .2)) : (same ? 1.0 : .25);
+        final inSub = selSub != null &&
+            n.hub >= 0 &&
+            selSub.contains(s.classes[n.hub].c.id);
+        dim *= selSub != null
+            ? (inSub ? 1.0 : (same ? .55 : .2))
+            : (same ? 1.0 : .25);
       }
-      final dc = (.30 * f / n.sz * n.size).clamp(1.5, 8.5).toDouble() * (hit ? 1.7 : 1.0) * n.appear;
+      final dc = (.30 * f / n.sz * n.size).clamp(1.5, 8.5).toDouble() *
+          (hit ? 1.7 : 1.0) *
+          n.appear;
       final sc = dc * 3.8 / _dotPx;
       final tw = .9 + .1 * math.sin(t * 1.6 + n.tw);
       if (NoteStatus.isFinished(n.n.status)) dim *= .35;
@@ -322,7 +347,8 @@ class _GalaxyPainter extends CustomPainter {
     }
     // petal core to its hub
     k = 0;
-    if (_tmp.length < s.petals.length * 4) _tmp = Float32List(s.petals.length * 4);
+    if (_tmp.length < s.petals.length * 4)
+      _tmp = Float32List(s.petals.length * 4);
     for (final p in s.petals) {
       if (!p.core || !p.vis) continue;
       final h = s.classes[p.hub];
@@ -349,7 +375,8 @@ class _GalaxyPainter extends CustomPainter {
     for (final c in s.classes) {
       if (c.parent >= 0 && c.vis) {
         final p = s.classes[c.parent];
-        if (p.vis) canvas.drawLine(Offset(c.sx, c.sy), Offset(p.sx, p.sy), hubLine);
+        if (p.vis)
+          canvas.drawLine(Offset(c.sx, c.sy), Offset(p.sx, p.sy), hubLine);
       }
     }
     if (q > 0) {
@@ -371,14 +398,16 @@ class _GalaxyPainter extends CustomPainter {
       if (cl.sr < 30) continue;
       var a = .9;
       if (m != null) a *= _hitClusters.contains(cl.index) ? 1.0 : .25;
-      if (sel != null && sel.kind != _Kind.core) a *= cl.index == selCluster ? 1.0 : .3;
+      if (sel != null && sel.kind != _Kind.core)
+        a *= cl.index == selCluster ? 1.0 : .3;
       final at = Offset(p.sx, p.sy);
       final r = (.34 * f / p.sz).clamp(2.0, 9.0).toDouble();
       canvas.drawCircle(
         at,
         r * 3,
         Paint()
-          ..shader = ui.Gradient.radial(at, r * 3, [_argb(p.col, .42 * a), _argb(p.col, 0)])
+          ..shader = ui.Gradient.radial(
+              at, r * 3, [_argb(p.col, .42 * a), _argb(p.col, 0)])
           ..blendMode = BlendMode.plus,
       );
       canvas.drawCircle(at, r, Paint()..color = _argb(0xFFFFFF, .9 * a));
@@ -392,7 +421,8 @@ class _GalaxyPainter extends CustomPainter {
         at,
         r * 3.4,
         Paint()
-          ..shader = ui.Gradient.radial(at, r * 3.4, [_argb(0xF4A6C8, .55), _argb(0xF4A6C8, 0)])
+          ..shader = ui.Gradient.radial(
+              at, r * 3.4, [_argb(0xF4A6C8, .55), _argb(0xF4A6C8, 0)])
           ..blendMode = BlendMode.plus,
       );
       canvas.drawCircle(at, r, Paint()..color = _argb(0xFFFFFF, .95));
@@ -414,7 +444,8 @@ class _GalaxyPainter extends CustomPainter {
         p,
         r * 3.4,
         Paint()
-          ..shader = ui.Gradient.radial(p, r * 3.4, [_argb(c.col, .5 * a), _argb(c.col, 0)])
+          ..shader = ui.Gradient.radial(
+              p, r * 3.4, [_argb(c.col, .5 * a), _argb(c.col, 0)])
           ..blendMode = BlendMode.plus,
       );
       canvas.drawCircle(
@@ -439,7 +470,8 @@ class _GalaxyPainter extends CustomPainter {
         );
       }
       // names appear when the cluster is big enough to read them
-      final show = cl.detail > .15 || (s.related != null && s.related!.contains(c.index)) ||
+      final show = cl.detail > .15 ||
+          (s.related != null && s.related!.contains(c.index)) ||
           (c.parent < 0 && cl.sr > 40);
       if (show) {
         final fs = (9.5 + r * .12).clamp(9.5, 14.0).toDouble();
@@ -483,16 +515,22 @@ class _GalaxyPainter extends CustomPainter {
       final near = <_Nt>[];
       for (final n in s.notes) {
         if (!n.vis || n.sz > 26 || n.appear < .9) continue;
-        if (n.sx < 10 || n.sx > size.width - 10 || n.sy < 10 || n.sy > size.height - 10) continue;
+        if (n.sx < 10 ||
+            n.sx > size.width - 10 ||
+            n.sy < 10 ||
+            n.sy > size.height - 10) continue;
         if (m != null && !m.contains(n.n.id)) continue;
         near.add(n);
       }
       near.sort((a, b) => a.sz.compareTo(b.sz));
       final ink = <Rect>[];
       for (final n in near.take(70)) {
-        final tp = _tp(n.n.title, 9.5, (.75 * maxDetail).clamp(0.0, .8).toDouble());
-        final r = Rect.fromLTWH(n.sx + 5, n.sy - tp.height / 2, tp.width, tp.height);
-        if (ink.any((x) => x.overlaps(r))) continue; // no piles of overlapping text
+        final tp =
+            _tp(n.n.title, 9.5, (.75 * maxDetail).clamp(0.0, .8).toDouble());
+        final r =
+            Rect.fromLTWH(n.sx + 5, n.sy - tp.height / 2, tp.width, tp.height);
+        if (ink.any((x) => x.overlaps(r)))
+          continue; // no piles of overlapping text
         ink.add(r);
         tp.paint(canvas, r.topLeft);
       }
@@ -518,14 +556,20 @@ class _GalaxyPainter extends CustomPainter {
       if (!c.vis || c.sr < 8 || c.sr > 600) continue;
       var a = (.55 + c.sr / 220).clamp(.55, 1.0).toDouble();
       if (m != null && !_hitClusters.contains(c.index)) a *= .35;
-      if (sel != null && sel.kind != _Kind.core && c.index != selCluster) a *= .5;
+      if (sel != null && sel.kind != _Kind.core && c.index != selCluster)
+        a *= .5;
       final fs = (10.5 + c.sr * .05).clamp(10.5, 24.0).toDouble();
       final title = c.index == 0 ? c.name.toUpperCase() : c.name;
       final tp = _tp(title, fs, a, ls: c.index == 0 ? 1.4 : 0);
       final y = c.sy - c.sr * 1.14 - tp.height - 2;
       tp.paint(canvas, Offset(c.sx - tp.width / 2, y));
       if (c.index == 0 && c.sr > 20) {
-        final t2 = _tp('${s.notes.length} ЗАМЕТОК · ${s.classes.length} КЛАССОВ', 9, .5 * a, mono: true, ls: .6);
+        final t2 = _tp(
+            '${s.notes.length} ЗАМЕТОК · ${s.classes.length} КЛАССОВ',
+            9,
+            .5 * a,
+            mono: true,
+            ls: .6);
         t2.paint(canvas, Offset(c.sx - t2.width / 2, y + tp.height + 1));
       }
     }

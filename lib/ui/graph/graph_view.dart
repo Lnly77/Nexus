@@ -446,16 +446,12 @@ class _GraphViewState extends State<GraphView>
                     style: AppText.mono(
                         size: 10.5, ls: 1.2, color: AppColors.textFaint)),
               );
-          return Container(
+          return GlassSurface(
             margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+            radius: 26,
             constraints:
                 BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .8),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: AppColors.line, width: .8),
-            ),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -627,7 +623,7 @@ class _GraphPainter extends CustomPainter {
       return TextPainter(
         text: TextSpan(
           text: text,
-          style: GoogleFonts.manrope(
+          style: GoogleFonts.onest(
             fontSize: sz,
             fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
             color:

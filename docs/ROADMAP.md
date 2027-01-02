@@ -128,7 +128,7 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
   - [ ] The path of links to what was found on the map
 - [~] **Smart add.** The user writes the text, the system does the rest
   - [x] ~~Determines the type and class itself (from the words of existing notes and the class default type); 1 to 3 options, accept in one tap, manual choice stays~~ (rules and statistics, no model)
-  - [ ] If there is no fitting subclass, offers to create one
+  - [x] If there is no fitting subclass, offers to create one
   - [x] ~~Pulls the date, time and repeat from the text: "tomorrow at 9", "on Friday at 18:30", "in 2 weeks", "every year on March 12"~~
   - [ ] Pulls people, places and links from the text
   - [ ] Suggests related notes, warns about duplicates

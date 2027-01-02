@@ -82,17 +82,11 @@ class _UpcomingPageState extends State<UpcomingPage> {
               builder: (_) => NoteEditorPage(repo: widget.repo, note: note)));
           if (mounted) _changed();
         },
-        child: Container(
+        child: GlassSurface(
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.fromLTRB(16, 12, 6, 12),
-          decoration: BoxDecoration(
-            color: const Color(0x0DFFFFFF),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-                color:
-                    overdue ? AppColors.danger.withAlpha(120) : AppColors.line,
-                width: .8),
-          ),
+          radius: 18,
+          tint: overdue ? const Color(0xC927151A) : AppColors.glass,
           child: Row(children: [
             Icon(NoteKindIcons.of(note.kind),
                 size: 20,

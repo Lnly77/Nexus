@@ -69,14 +69,10 @@ class _AiPageState extends State<AiPage> {
             style: AppText.mono(size: 11, ls: 1.2, color: AppColors.textFaint)),
       );
 
-  Widget _card({required Widget child}) => Container(
+  Widget _card({required Widget child}) => GlassSurface(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-        decoration: BoxDecoration(
-          color: const Color(0x0DFFFFFF),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.line, width: .8),
-        ),
+        radius: 18,
         child: child,
       );
 
