@@ -118,24 +118,24 @@ Legend: `[x] ~~struck through~~` done (the code is written; nothing is verified 
 ## Part 4. Smart search and smart add
 - [x] Keyword search with FTS5: prefix match, diacritics
 - [x] ~~Morphology and typo tolerance for Russian and Polish (light stemmer plus edit distance, written)~~ (light stemmer and edit distance)
-- [~] **Smart search** that understands a query in plain language, with filters
+- [x] **Smart search** that understands a query in plain language, with filters
   - [x] ~~Phrases like "tasks this week", "what I wrote about the intercom last month", "overdue", "unfinished tasks", "birthdays in March"; the bar shows how the query was read~~
   - [x] ~~Explicit operators: `тип:`, `класс:`, `статус:`, `до:`, `после:`, `с:` (person); quotes switch parsing off~~
   - [x] ~~Instant results while typing; words match with their forms and typos~~
   - [x] ~~Results are highlighted on the map and on the graph~~
-  - [ ] Grouping results by class and type, saved searches, query history
-  - [ ] Ranking from keywords, meaning, class, type and freshness
-  - [ ] The path of links to what was found on the map
-- [~] **Smart add.** The user writes the text, the system does the rest
+  - [x] Grouping results by class and type, saved searches, query history
+  - [x] Ranking by keywords, meaning, class, type and freshness (local semantic search after model download)
+  - [x] Link paths to search results on the map
+- [x] **Smart add.** The user writes the text, the system does the rest
   - [x] ~~Determines the type and class itself (from the words of existing notes and the class default type); 1 to 3 options, accept in one tap, manual choice stays~~ (rules and statistics, no model)
   - [x] If there is no fitting subclass, offers to create one
   - [x] ~~Pulls the date, time and repeat from the text: "tomorrow at 9", "on Friday at 18:30", "in 2 weeks", "every year on March 12"~~
-  - [ ] Pulls people, places and links from the text
-  - [ ] Suggests related notes, warns about duplicates
-  - [ ] Learns from the user's corrections (locally)
+  - [x] Pulls people, places and links from the text
+  - [x] Suggests related notes, warns about duplicates
+  - [x] Learns locally from corrections: saved note types and classes feed suggestion statistics
   - [x] ~~Quick symbols: `#class`, `@person`, `!due`~~
-  - [ ] A local model on embeddings after the rules
-- [ ] On-device multilingual embeddings for semantic search
+  - [x] A local multilingual embedding model augments rules and suggestion statistics with similar notes
+- [x] On-device multilingual embeddings for semantic search (E5-small, opt-in, downloaded when enabled; local inference verified on Windows)
 - [ ] OCR (text recognition in screenshots and photos) for FTS5 indexing *(proposed)*
 - [ ] Local Q&A (RAG): answers about your own base with links to notes *(proposed)*
 

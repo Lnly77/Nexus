@@ -17,7 +17,6 @@ class _Scene extends ChangeNotifier {
   Set<int>? related; // classes lit up for the selection
   Set<String>? matched; // note ids found by the search
 
-
   /// Reads the repository and lays everything out. With [keepCamera] the old
   /// places are remembered, so old points drift to their new places.
   void build(Repository repo, {bool keepCamera = false}) {
@@ -28,14 +27,23 @@ class _Scene extends ChangeNotifier {
 
     // Where everything is now, for the growth animation.
     final animate = keepCamera && painted && notes.isNotEmpty;
-    final oldN = {for (final n in notes) n.n.id: [n.wx, n.wy, n.wz]};
-    final oldH = {for (final c in classes) c.c.id: [c.wx, c.wy, c.wz]};
+    final oldN = {
+      for (final n in notes) n.n.id: [n.wx, n.wy, n.wz],
+    };
+    final oldH = {
+      for (final c in classes) c.c.id: [c.wx, c.wy, c.wz],
+    };
     final oldP = {
       for (final p in petals)
-        if (p.core && p.hub < classes.length) '${classes[p.hub].c.id}|${p.key}': [p.wx, p.wy, p.wz],
+        if (p.core && p.hub < classes.length)
+          '${classes[p.hub].c.id}|${p.key}': [p.wx, p.wy, p.wz],
     };
     final oldK = {
-      for (final k in clusters) (k.root < 0 || k.root >= classes.length ? '' : classes[k.root].c.id): [k.cx + k.ox, k.cz + k.oz],
+      for (final k in clusters)
+        (k.root < 0 || k.root >= classes.length ? '' : classes[k.root].c.id): [
+          k.cx + k.ox,
+          k.cz + k.oz,
+        ],
     };
 
     // ---- classes: the main parent builds the tree, the root above is the cluster
@@ -51,7 +59,8 @@ class _Scene extends ChangeNotifier {
         j = parent[j];
         steps++;
       }
-      if (steps > cs.length) parent[i] = -1; // a cycle (not possible through the repository)
+      if (steps > cs.length)
+        parent[i] = -1; // a cycle (not possible through the repository)
     }
     classes = [for (var i = 0; i < cs.length; i++) _Cls(cs[i], i)];
     classById = {for (final c in classes) c.c.id: c};
@@ -78,13 +87,15 @@ class _Scene extends ChangeNotifier {
     final now = DateTime.now();
     for (final n in ns) {
       final nt = _Nt(n);
-      final cid = n.primaryClassId ?? (n.classIds.isEmpty ? null : n.classIds.first);
+      final cid =
+          n.primaryClassId ?? (n.classIds.isEmpty ? null : n.classIds.first);
       final k = cid == null ? null : byId[cid];
       final rnd = math.Random(_hash(n.id));
       nt.size = .8 + rnd.nextDouble() * .5;
       nt.tw = rnd.nextDouble() * 6.28;
       nt.bright = .75 + rnd.nextDouble() * .25;
-      if (n.eventAt != null) nt.days = (n.eventAt!.difference(now).inMinutes / 1440).ceil();
+      if (n.eventAt != null)
+        nt.days = (n.eventAt!.difference(now).inMinutes / 1440).ceil();
       noteIndex[n.id] = notes.length;
       if (k != null) {
         nt.hub = k;
@@ -97,7 +108,11 @@ class _Scene extends ChangeNotifier {
     }
 
     // ---- clusters: the vault first, then one per root class
-    clusters = [_Cluster(0, -1)..name = 'Nexus'..spinRate = .03];
+    clusters = [
+      _Cluster(0, -1)
+        ..name = 'Nexus'
+        ..spinRate = .03,
+    ];
     for (var i = 0; i < cs.length; i++) {
       if (parent[i] >= 0) continue;
       final k = _Cluster(clusters.length, i)..name = classes[i].c.name;
@@ -106,7 +121,10 @@ class _Scene extends ChangeNotifier {
       k.phase = rnd.nextDouble() * 2 * math.pi;
       clusters.add(k);
     }
-    final clusterOfRoot = {for (final k in clusters) if (k.root >= 0) k.root: k.index};
+    final clusterOfRoot = {
+      for (final k in clusters)
+        if (k.root >= 0) k.root: k.index,
+    };
     for (var i = 0; i < cs.length; i++) {
       classes[i].cluster = clusterOfRoot[rootOf[i]] ?? 0;
     }
@@ -115,7 +133,8 @@ class _Scene extends ChangeNotifier {
     petals = [];
     _buildPetals(classes, notes, classNotes, spread, petals);
     for (final k in clusters) {
-      if (k.root >= 0) k.r = _layoutCluster(k.root, classes, petals, notes, spread);
+      if (k.root >= 0)
+        k.r = _layoutCluster(k.root, classes, petals, notes, spread);
     }
     for (final p in petals) {
       p.cluster = classes[p.hub].cluster;
@@ -148,7 +167,11 @@ class _Scene extends ChangeNotifier {
         nt.lx = math.cos(a) * ring[0];
         nt.ly = (rnd.nextDouble() - .5) * .5;
         nt.lz = math.sin(a) * ring[0];
-        nt.color = _hsl(.93, .35 + .15 * rnd.nextDouble(), .72 + .12 * rnd.nextDouble());
+        nt.color = _hsl(
+          .93,
+          .35 + .15 * rnd.nextDouble(),
+          .72 + .12 * rnd.nextDouble(),
+        );
         nt.cluster = 0;
         core.count++;
       }
@@ -211,7 +234,8 @@ class _Scene extends ChangeNotifier {
     tree.clear();
     final seen = <int>{};
     double gapBetween(int a, int b) {
-      final dx = clusters[a].cx - clusters[b].cx, dz = clusters[a].cz - clusters[b].cz;
+      final dx = clusters[a].cx - clusters[b].cx,
+          dz = clusters[a].cz - clusters[b].cz;
       return math.sqrt(dx * dx + dz * dz) - clusters[a].r - clusters[b].r;
     }
 
@@ -222,7 +246,9 @@ class _Scene extends ChangeNotifier {
       for (var k = 0; k < clusters.length; k++) {
         if (k == a || k == b) continue;
         final px = clusters[k].cx - ax, pz = clusters[k].cz - az;
-        final u = len2 == 0 ? 0.0 : ((px * bx + pz * bz) / len2).clamp(0.0, 1.0).toDouble();
+        final u = len2 == 0
+            ? 0.0
+            : ((px * bx + pz * bz) / len2).clamp(0.0, 1.0).toDouble();
         final dx = px - bx * u, dz = pz - bz * u;
         if (dx * dx + dz * dz < clusters[k].r * clusters[k].r * .8) return true;
       }
@@ -252,11 +278,14 @@ class _Scene extends ChangeNotifier {
       before.add(i);
     }
     for (var i = 0; i < clusters.length; i++) {
-      final near = [for (var j = 0; j < clusters.length; j++) if (j != i) j]
-        ..sort((a, b) {
-          final d = gapBetween(i, a).compareTo(gapBetween(i, b));
-          return d != 0 ? d : a.compareTo(b);
-        });
+      final near =
+          [
+            for (var j = 0; j < clusters.length; j++)
+              if (j != i) j,
+          ]..sort((a, b) {
+            final d = gapBetween(i, a).compareTo(gapBetween(i, b));
+            return d != 0 ? d : a.compareTo(b);
+          });
       for (final j in near.take(i == 0 ? 6 : 2)) {
         link(i, j);
       }
@@ -281,9 +310,13 @@ class _Scene extends ChangeNotifier {
     // ---- growth animation: everything starts where it was and drifts to its new place
     if (animate) {
       double nx(_Cluster k, double lx, double lz) =>
-          k.cx + lx * math.cos(k.phase + time * k.spinRate) - lz * math.sin(k.phase + time * k.spinRate);
+          k.cx +
+          lx * math.cos(k.phase + time * k.spinRate) -
+          lz * math.sin(k.phase + time * k.spinRate);
       double nz(_Cluster k, double lx, double lz) =>
-          k.cz + lx * math.sin(k.phase + time * k.spinRate) + lz * math.cos(k.phase + time * k.spinRate);
+          k.cz +
+          lx * math.sin(k.phase + time * k.spinRate) +
+          lz * math.cos(k.phase + time * k.spinRate);
       for (final n in notes) {
         final o = oldN[n.n.id];
         if (o == null) {
@@ -361,18 +394,18 @@ class _Scene extends ChangeNotifier {
   final _ancCache = <int, Set<int>>{};
 
   Set<int> ancestorsOf(int ci) => _ancCache.putIfAbsent(ci, () {
-        final out = <int>{};
-        void up(int i) {
-          if (!out.add(i)) return;
-          for (final p in classes[i].c.parentIds) {
-            final pc = classById[p];
-            if (pc != null) up(pc.index);
-          }
-        }
+    final out = <int>{};
+    void up(int i) {
+      if (!out.add(i)) return;
+      for (final p in classes[i].c.parentIds) {
+        final pc = classById[p];
+        if (pc != null) up(pc.index);
+      }
+    }
 
-        up(ci);
-        return out;
-      });
+    up(ci);
+    return out;
+  });
 
   void setSel(_Sel? s) {
     sel = s;
@@ -384,7 +417,9 @@ class _Scene extends ChangeNotifier {
     final rel = <int>{};
     if (s.kind == _Kind.cls) {
       final c = classes[s.i];
-      cam.goalRad = c.parent < 0 ? clusters[c.cluster].r * 3.2 + 6 : c.reach * 3.4 + 5;
+      cam.goalRad = c.parent < 0
+          ? clusters[c.cluster].r * 3.2 + 6
+          : c.reach * 3.4 + 5;
       rel.addAll(ancestorsOf(s.i));
       for (final id in c.subtree) {
         final x = classById[id];
@@ -392,7 +427,10 @@ class _Scene extends ChangeNotifier {
       }
     } else {
       final n = notes[s.i];
-      cam.goalRad = math.max(7.0, (n.petal >= 0 ? petals[n.petal].r : 4.0) * .9 + 4);
+      cam.goalRad = math.max(
+        7.0,
+        (n.petal >= 0 ? petals[n.petal].r : 4.0) * .9 + 4,
+      );
       for (final id in n.n.classIds) {
         final c = classById[id];
         if (c != null) rel.addAll(ancestorsOf(c.index));
@@ -401,7 +439,7 @@ class _Scene extends ChangeNotifier {
     related = rel;
   }
 
-  void tick(double dt) {
+  bool tick(double dt) {
     time += dt;
     if (morphing) {
       final kd = math.exp(-dt * 2.2), ka = 1 - math.exp(-dt * 2.6);
@@ -428,7 +466,10 @@ class _Scene extends ChangeNotifier {
         n.oy *= kd;
         n.oz *= kd;
         n.appear += (1 - n.appear) * ka;
-        rest = math.max(rest, n.ox.abs() + n.oy.abs() + n.oz.abs() + (1 - n.appear));
+        rest = math.max(
+          rest,
+          n.ox.abs() + n.oy.abs() + n.oz.abs() + (1 - n.appear),
+        );
       }
       if (rest < .01) morphing = false;
     }
@@ -438,7 +479,8 @@ class _Scene extends ChangeNotifier {
       final k = math.exp(-dt * 3.5);
       cam.vth *= k;
       cam.vph *= k;
-      if (sel == null && cam.vth.abs() < 0.02) cam.th += dt * 0.02; // slow drift
+      if (cam.vth.abs() < 0.001) cam.vth = 0;
+      if (cam.vph.abs() < 0.001) cam.vph = 0;
     }
     final k4 = 1 - math.exp(-dt * 4), k5 = 1 - math.exp(-dt * 5);
     cam.rad += (cam.goalRad - cam.rad) * k4;
@@ -459,6 +501,14 @@ class _Scene extends ChangeNotifier {
     cam.ty += (gy - cam.ty) * k5;
     cam.tz += (gz - cam.tz) * k5;
     notifyListeners();
+    return dragging ||
+        morphing ||
+        cam.vth != 0 ||
+        cam.vph != 0 ||
+        (cam.rad - cam.goalRad).abs() > .01 ||
+        (cam.tx - gx).abs() > .01 ||
+        (cam.ty - gy).abs() > .01 ||
+        (cam.tz - gz).abs() > .01;
   }
 
   /// Uses the screen positions of the last painted frame. Notes and hubs win
@@ -499,4 +549,3 @@ class _Scene extends ChangeNotifier {
     return k.root < 0 ? const _Sel(_Kind.core) : _Sel(_Kind.cls, k.root);
   }
 }
-

@@ -18,6 +18,7 @@ class AppColors {
   static const textDim = Color(0xFF9096A2);
   static const textFaint = Color(0xFF60666F);
   static const accent = Color(0xFFD8E2FF);
+  static const accentAlt = Color(0xFFB5B5FF);
   static const danger = Color(0xFFE5857F);
 }
 
@@ -33,17 +34,17 @@ class Motion {
 
 class AppText {
   /// Small caps-like technical text: labels in the galaxy, counters.
-  static TextStyle mono(
-          {double size = 11,
-          Color? color,
-          double ls = .6,
-          FontWeight w = FontWeight.w500}) =>
-      GoogleFonts.jetBrainsMono(
-        fontSize: size,
-        letterSpacing: ls,
-        fontWeight: w,
-        color: color ?? AppColors.textDim,
-      );
+  static TextStyle mono({
+    double size = 11,
+    Color? color,
+    double ls = .6,
+    FontWeight w = FontWeight.w500,
+  }) => GoogleFonts.jetBrainsMono(
+    fontSize: size,
+    letterSpacing: ls,
+    fontWeight: w,
+    color: color ?? AppColors.textDim,
+  );
 }
 
 /// Fade plus a short rise. Used for every page.
@@ -52,25 +53,32 @@ class _FadeRiseTransitions extends PageTransitionsBuilder {
 
   @override
   Widget buildTransitions<T>(
-      PageRoute<T> route,
-      BuildContext context,
-      Animation<double> animation,
-      Animation<double> secondaryAnimation,
-      Widget child) {
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
     final curved = CurvedAnimation(
-        parent: animation, curve: Motion.out, reverseCurve: Curves.easeInCubic);
+      parent: animation,
+      curve: Motion.out,
+      reverseCurve: Curves.easeInCubic,
+    );
     final slide = CurvedAnimation(
-        parent: animation,
-        curve: Motion.spring,
-        reverseCurve: Curves.easeInCubic);
+      parent: animation,
+      curve: Motion.spring,
+      reverseCurve: Curves.easeInCubic,
+    );
     // "Reduce motion" in the system settings: only a fade, no movement.
     if (MediaQuery.of(context).disableAnimations)
       return FadeTransition(opacity: curved, child: child);
     return FadeTransition(
       opacity: curved,
       child: SlideTransition(
-        position: Tween(begin: const Offset(0, .035), end: Offset.zero)
-            .animate(slide),
+        position: Tween(
+          begin: const Offset(0, .035),
+          end: Offset.zero,
+        ).animate(slide),
         child: child,
       ),
     );
@@ -80,13 +88,16 @@ class _FadeRiseTransitions extends PageTransitionsBuilder {
 class AppTheme {
   static ThemeData dark() {
     final base = ThemeData(brightness: Brightness.dark, useMaterial3: true);
-    final text = GoogleFonts.onestTextTheme(base.textTheme)
-        .apply(bodyColor: AppColors.text, displayColor: AppColors.text);
+    final text = GoogleFonts.onestTextTheme(
+      base.textTheme,
+    ).apply(bodyColor: AppColors.text, displayColor: AppColors.text);
     OutlineInputBorder border(Color c, [double w = .8]) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(24),
-          borderSide: BorderSide(color: c, width: w),
-        );
-    const stadium = StadiumBorder();
+      borderRadius: BorderRadius.circular(24),
+      borderSide: BorderSide(color: c, width: w),
+    );
+    final controlShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(15),
+    );
     return base.copyWith(
       scaffoldBackgroundColor: AppColors.space,
       colorScheme: const ColorScheme.dark(
@@ -105,21 +116,28 @@ class AppTheme {
       highlightColor: Colors.transparent,
       hoverColor: const Color(0x0DFFFFFF),
       dividerTheme: const DividerThemeData(
-          color: AppColors.line, thickness: .5, space: .5),
-      pageTransitionsTheme: const PageTransitionsTheme(builders: {
-        TargetPlatform.android: _FadeRiseTransitions(),
-        TargetPlatform.iOS: _FadeRiseTransitions(),
-        TargetPlatform.windows: _FadeRiseTransitions(),
-        TargetPlatform.macOS: _FadeRiseTransitions(),
-        TargetPlatform.linux: _FadeRiseTransitions(),
-      }),
+        color: AppColors.line,
+        thickness: .5,
+        space: .5,
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _FadeRiseTransitions(),
+          TargetPlatform.iOS: _FadeRiseTransitions(),
+          TargetPlatform.windows: _FadeRiseTransitions(),
+          TargetPlatform.macOS: _FadeRiseTransitions(),
+          TargetPlatform.linux: _FadeRiseTransitions(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: text.titleMedium
-            ?.copyWith(fontWeight: FontWeight.w600, letterSpacing: .1),
+        titleTextStyle: text.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          letterSpacing: .1,
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -127,14 +145,16 @@ class AppTheme {
         isDense: true,
         hintStyle: const TextStyle(color: AppColors.textFaint),
         labelStyle: const TextStyle(color: AppColors.textDim),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 14,
+        ),
         border: border(AppColors.line),
         enabledBorder: border(AppColors.line),
         focusedBorder: border(AppColors.textDim, 1),
       ),
       chipTheme: ChipThemeData(
-        shape: stadium,
+        shape: const StadiumBorder(),
         side: const BorderSide(color: AppColors.line, width: .8),
         backgroundColor: Colors.transparent,
         selectedColor: const Color(0x24FFFFFF),
@@ -146,7 +166,7 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.accent,
           foregroundColor: AppColors.space,
-          shape: stadium,
+          shape: controlShape,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         ),
@@ -154,14 +174,16 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.text,
-          shape: stadium,
+          shape: controlShape,
           side: const BorderSide(color: AppColors.line, width: .8),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-            foregroundColor: AppColors.textDim, shape: stadium),
+          foregroundColor: AppColors.textDim,
+          shape: controlShape,
+        ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(foregroundColor: AppColors.text),
@@ -210,8 +232,12 @@ class AppTheme {
 
 /// Shrinks a little while pressed and returns with a soft spring.
 class Pressable extends StatefulWidget {
-  const Pressable(
-      {super.key, required this.child, this.onTap, this.scale = .95});
+  const Pressable({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.scale = .95,
+  });
 
   final Widget child;
   final VoidCallback? onTap;
@@ -231,8 +257,9 @@ class _PressableState extends State<Pressable> {
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      cursor:
-          widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      cursor: widget.onTap == null
+          ? MouseCursor.defer
+          : SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (_) => _set(true),
@@ -294,7 +321,11 @@ class GlassSurface extends StatelessWidget {
               borderRadius: borderRadius,
               border: Border.all(color: AppColors.line, width: .8),
             ),
-            child: child,
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: borderRadius,
+              child: child,
+            ),
           ),
         ),
       ),
@@ -304,8 +335,7 @@ class GlassSurface extends StatelessWidget {
 
 enum AppButtonStyle { filled, tonal, ghost }
 
-/// Pill button. filled: silver with dark text, tonal: glass with a hairline,
-/// ghost: text only. Brightens on hover, shrinks while pressed.
+/// Rounded button with a small lift on hover and a spring on release.
 class AppButton extends StatefulWidget {
   const AppButton({
     super.key,
@@ -331,45 +361,69 @@ class _AppButtonState extends State<AppButton> {
   Widget build(BuildContext context) {
     final filled = widget.style == AppButtonStyle.filled;
     final ghost = widget.style == AppButtonStyle.ghost;
-    final fg =
-        filled ? AppColors.space : (ghost ? AppColors.textDim : AppColors.text);
+    final enabled = widget.onTap != null;
+    final fg = filled
+        ? AppColors.space
+        : (ghost ? AppColors.textDim : AppColors.text);
     final bg = filled
         ? (_hover ? Colors.white : AppColors.accent)
         : ghost
-            ? (_hover ? const Color(0x14FFFFFF) : Colors.transparent)
-            : (_hover ? const Color(0x24FFFFFF) : const Color(0x14FFFFFF));
+        ? (_hover ? const Color(0x14FFFFFF) : Colors.transparent)
+        : (_hover ? const Color(0x24FFFFFF) : const Color(0x14FFFFFF));
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: Pressable(
         onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: Motion.fast,
-          curve: Motion.out,
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          decoration: ShapeDecoration(
-            color: bg,
-            shape: StadiumBorder(
-              side: filled || ghost
-                  ? BorderSide.none
-                  : const BorderSide(color: AppColors.line, width: .8),
+        child: Opacity(
+          opacity: enabled ? 1 : .48,
+          child: AnimatedContainer(
+            duration: Motion.fast,
+            curve: Motion.out,
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: filled ? null : bg,
+              gradient: filled
+                  ? const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppColors.accent, AppColors.accentAlt],
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: filled || ghost ? Colors.transparent : AppColors.line,
+                width: .8,
+              ),
+              boxShadow: filled && _hover
+                  ? [
+                      BoxShadow(
+                        color: AppColors.accentAlt.withValues(alpha: .22),
+                        blurRadius: 16,
+                        offset: const Offset(0, 5),
+                      ),
+                    ]
+                  : const [],
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.icon != null) ...[
-                Icon(widget.icon, size: 18, color: fg),
-                const SizedBox(width: 8),
-              ],
-              Text(widget.label,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.icon != null) ...[
+                  Icon(widget.icon, size: 18, color: fg),
+                  const SizedBox(width: 8),
+                ],
+                Text(
+                  widget.label,
                   style: TextStyle(
-                      color: fg,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: .1)),
-            ],
+                    color: fg,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: .1,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -379,12 +433,13 @@ class _AppButtonState extends State<AppButton> {
 
 /// Round glass button with a single icon.
 class AppIconButton extends StatefulWidget {
-  const AppIconButton(
-      {super.key,
-      required this.icon,
-      required this.onTap,
-      this.tooltip,
-      this.active = false});
+  const AppIconButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    this.tooltip,
+    this.active = false,
+  });
 
   final IconData icon;
   final VoidCallback? onTap;
@@ -417,9 +472,16 @@ class _AppIconButtonState extends State<AppIconButton> {
                 : (_hover ? const Color(0x24FFFFFF) : const Color(0x14FFFFFF)),
             border: Border.all(color: AppColors.line, width: .8),
           ),
-          child: Icon(widget.icon,
+          child: AnimatedRotation(
+            turns: widget.active ? .125 : 0,
+            duration: Motion.base,
+            curve: Motion.spring,
+            child: Icon(
+              widget.icon,
               size: 20,
-              color: widget.active ? AppColors.space : AppColors.text),
+              color: widget.active ? AppColors.space : AppColors.text,
+            ),
+          ),
         ),
       ),
     );
@@ -431,8 +493,12 @@ class _AppIconButtonState extends State<AppIconButton> {
 
 /// Small pill for classes and search results.
 class AppChip extends StatelessWidget {
-  const AppChip(
-      {super.key, required this.label, required this.onTap, this.dim = false});
+  const AppChip({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.dim = false,
+  });
 
   final String label;
   final VoidCallback onTap;
@@ -447,12 +513,16 @@ class AppChip extends StatelessWidget {
         decoration: ShapeDecoration(
           color: const Color(0x0FFFFFFF),
           shape: const StadiumBorder(
-              side: BorderSide(color: AppColors.line, width: .8)),
+            side: BorderSide(color: AppColors.line, width: .8),
+          ),
         ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 12.5,
-                color: dim ? AppColors.textDim : AppColors.text)),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            color: dim ? AppColors.textDim : AppColors.text,
+          ),
+        ),
       ),
     );
   }
@@ -460,11 +530,12 @@ class AppChip extends StatelessWidget {
 
 /// Fades in and rises a little, optionally after a delay (for staggering).
 class Reveal extends StatefulWidget {
-  const Reveal(
-      {super.key,
-      required this.child,
-      this.delay = Duration.zero,
-      this.dy = 10});
+  const Reveal({
+    super.key,
+    required this.child,
+    this.delay = Duration.zero,
+    this.dy = 10,
+  });
 
   final Widget child;
   final Duration delay;
@@ -475,8 +546,10 @@ class Reveal extends StatefulWidget {
 }
 
 class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: Motion.slow);
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: Motion.slow,
+  );
   Timer? _t;
 
   @override
@@ -508,7 +581,9 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
       builder: (_, child) => Opacity(
         opacity: a.value,
         child: Transform.translate(
-            offset: Offset(0, (1 - spring.value) * widget.dy), child: child),
+          offset: Offset(0, (1 - spring.value) * widget.dy),
+          child: child,
+        ),
       ),
       child: widget.child,
     );

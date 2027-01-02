@@ -13,6 +13,7 @@ import '../data/models.dart';
 import '../data/repository.dart';
 import '../domain/note_kinds.dart';
 import '../services/reminder_service.dart';
+import '../services/semantic_search.dart';
 import 'class_data_page.dart';
 import 'classes_page.dart';
 import 'done_page.dart';
@@ -51,13 +52,17 @@ class _GalaxyPageState extends State<GalaxyPage>
   final _search = TextEditingController();
   final _fps = ValueNotifier<String>('');
   final _clock = Stopwatch()..start();
+  final _semantic = SemanticSearchService.instance;
   late final Ticker _ticker;
+  Timer? _semanticDebounce;
+  int _semanticGeneration = 0;
   Duration _last = Duration.zero;
   double _fpsTime = 0;
   int _fpsFrames = 0;
   double _startRad = 50;
   int _lastMoveMs = 0;
   List<Note> _results = const [];
+  List<Note> _linkPath = const [];
   List<String> _explain = const [];
   bool _searching = false;
   bool _groupByType = false;
@@ -81,6 +86,7 @@ class _GalaxyPageState extends State<GalaxyPage>
     ReminderService.instance.changes.removeListener(_onExternalChange);
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
+    _semanticDebounce?.cancel();
     _search.dispose();
     _fps.dispose();
     super.dispose();
@@ -89,7 +95,7 @@ class _GalaxyPageState extends State<GalaxyPage>
   void _onTick(Duration elapsed) {
     final dt = ((elapsed - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = elapsed;
-    _scene.tick(dt);
+    final moving = _scene.tick(dt);
     _fpsTime += dt;
     _fpsFrames++;
     if (_fpsTime > 0.5) {
@@ -97,6 +103,13 @@ class _GalaxyPageState extends State<GalaxyPage>
       _fpsTime = 0;
       _fpsFrames = 0;
     }
+    if (!moving) _ticker.stop();
+  }
+
+  void _startTicker() {
+    if (_ticker.isActive || _graph) return;
+    _last = Duration.zero;
+    _ticker.start();
   }
 
   /// Another program (an AI client, a sync tool) may have changed the database
@@ -118,19 +131,38 @@ class _GalaxyPageState extends State<GalaxyPage>
       _graphVersion++;
       _runSearch(_search.text);
     });
+    _startTicker();
     // Notes or dates may have changed: re-plan the system notifications.
     unawaited(ReminderService.instance.sync(widget.repo));
   }
 
-  void _select(_Sel? sel) => setState(() => _scene.setSel(sel));
+  void _select(_Sel? sel) {
+    _startTicker();
+    setState(() {
+      _scene.setSel(sel);
+      _refreshLinkPath();
+    });
+  }
+
+  void _toggleGraph() {
+    setState(() => _graph = !_graph);
+    if (_graph) {
+      _ticker.stop();
+    } else {
+      _startTicker();
+    }
+  }
 
   void _runSearch(String q) {
     final hasTokens = RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(q);
+    _semanticDebounce?.cancel();
+    _semanticGeneration++;
     if (!hasTokens) {
       _results = const [];
       _explain = const [];
       _searching = false;
       _scene.matched = null;
+      _linkPath = const [];
       return;
     }
     final r = widget.repo.smartSearch(q);
@@ -138,13 +170,122 @@ class _GalaxyPageState extends State<GalaxyPage>
     _explain = r.explain;
     _searching = true;
     _scene.matched = {for (final n in _results) n.id};
+    _refreshLinkPath();
+    if (_explain.isEmpty && _semantic.isReady) {
+      final generation = _semanticGeneration;
+      _semanticDebounce = Timer(const Duration(milliseconds: 350), () {
+        unawaited(_runSemanticSearch(q.trim(), generation));
+      });
+    }
+  }
+
+  Future<void> _enableSemanticSearch() async {
+    try {
+      await _semantic.enable();
+      if (mounted) setState(() => _runSearch(_search.text));
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Не удалось включить смысловой поиск: $error'),
+          ),
+        );
+    }
+  }
+
+  Future<void> _runSemanticSearch(String query, int generation) async {
+    if (!mounted || generation != _semanticGeneration || query.length < 2)
+      return;
+    try {
+      final hits = await _semantic.search(
+        query,
+        widget.repo.unprotectedNotes(),
+        widget.repo,
+      );
+      if (!mounted ||
+          generation != _semanticGeneration ||
+          query != _search.text.trim())
+        return;
+      setState(() {
+        final byId = <String, Note>{
+          for (final hit in hits) hit.note.id: hit.note,
+          for (final note in _results) note.id: note,
+        };
+        _results = byId.values.toList(growable: false);
+        _scene.matched = {for (final note in _results) note.id};
+        _refreshLinkPath();
+      });
+    } on Object catch (error) {
+      if (!mounted || generation != _semanticGeneration) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Смысловой поиск завершился с ошибкой: $error'),
+          ),
+        );
+    }
+  }
+
+  void _refreshLinkPath() {
+    final selected = _scene.sel;
+    if (selected == null ||
+        selected.kind != _Kind.note ||
+        selected.i >= _scene.notes.length ||
+        _results.isEmpty) {
+      _linkPath = const [];
+      return;
+    }
+    final start = _scene.notes[selected.i].n.id;
+    final targets = _results.map((note) => note.id).toSet()..remove(start);
+    final neighbors = <String, Set<String>>{};
+    for (final link in _links) {
+      (neighbors[link.from] ??= {}).add(link.to);
+      (neighbors[link.to] ??= {}).add(link.from);
+    }
+    final parent = <String, String?>{start: null};
+    final queue = <String>[start];
+    String? found;
+    for (var i = 0; i < queue.length && found == null; i++) {
+      for (final next in neighbors[queue[i]] ?? const <String>{}) {
+        if (parent.containsKey(next)) continue;
+        parent[next] = queue[i];
+        if (targets.contains(next)) {
+          found = next;
+          break;
+        }
+        queue.add(next);
+      }
+    }
+    if (found == null) {
+      _linkPath = const [];
+      return;
+    }
+    final ids = <String>[];
+    String? current = found;
+    while (current != null) {
+      ids.add(current);
+      current = parent[current];
+    }
+    final notes = {for (final item in _scene.notes) item.n.id: item.n};
+    _linkPath = [
+      for (final id in ids.reversed)
+        if (notes[id] != null) notes[id]!,
+    ];
   }
 
   Future<void> _openEditor([Note? note, String? classId]) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => NoteEditorPage(
-          repo: widget.repo, note: note, initialClassId: classId),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NoteEditorPage(
+          repo: widget.repo,
+          note: note,
+          initialClassId: classId,
+        ),
+      ),
+    );
     if (mounted) _reload();
   }
 
@@ -152,9 +293,20 @@ class _GalaxyPageState extends State<GalaxyPage>
     final draft = await showQuickAdd(context, widget.repo);
     if (!mounted) return;
     if (draft != null) {
+      final existing = draft.openNoteId == null
+          ? null
+          : widget.repo
+                .allNotes(includeArchived: true)
+                .where((note) => note.id == draft.openNoteId)
+                .firstOrNull;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-            builder: (_) => NoteEditorPage(repo: widget.repo, draft: draft)),
+          builder: (_) => NoteEditorPage(
+            repo: widget.repo,
+            note: existing,
+            draft: existing == null ? draft : null,
+          ),
+        ),
       );
     }
     if (mounted) _reload();
@@ -194,15 +346,16 @@ class _GalaxyPageState extends State<GalaxyPage>
       3 => DonePage(repo: widget.repo),
       _ => SettingsPage(repo: widget.repo),
     };
-    await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => page));
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => page));
     if (mounted) _reload();
   }
 
   Future<void> _openList() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => HomePage(repo: widget.repo),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => HomePage(repo: widget.repo)),
+    );
     if (mounted) _reload();
   }
 
@@ -214,8 +367,10 @@ class _GalaxyPageState extends State<GalaxyPage>
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
-          final records =
-              widget.repo.searchRecords(saved: showSaved, limit: 100);
+          final records = widget.repo.searchRecords(
+            saved: showSaved,
+            limit: 100,
+          );
           final size = MediaQuery.of(ctx).size;
           return SizedBox(
             height: size.height * .72,
@@ -273,8 +428,9 @@ class _GalaxyPageState extends State<GalaxyPage>
                                 showSaved
                                     ? 'Сохранённых запросов пока нет'
                                     : 'История пока пуста',
-                                style:
-                                    const TextStyle(color: AppColors.textDim),
+                                style: const TextStyle(
+                                  color: AppColors.textDim,
+                                ),
                               ),
                             )
                           : ListView.separated(
@@ -304,23 +460,28 @@ class _GalaxyPageState extends State<GalaxyPage>
                                             ? 'Убрать из сохранённых'
                                             : 'Сохранить запрос',
                                         onPressed: () {
-                                          widget.repo
-                                              .toggleSavedSearch(record.query);
+                                          widget.repo.toggleSavedSearch(
+                                            record.query,
+                                          );
                                           setSheet(() {});
                                         },
-                                        icon: Icon(record.isSaved
-                                            ? Icons.bookmark_remove_outlined
-                                            : Icons.bookmark_add_outlined),
+                                        icon: Icon(
+                                          record.isSaved
+                                              ? Icons.bookmark_remove_outlined
+                                              : Icons.bookmark_add_outlined,
+                                        ),
                                       ),
                                       IconButton(
                                         tooltip: 'Удалить запрос',
                                         onPressed: () {
-                                          widget.repo
-                                              .deleteSearchRecord(record.query);
+                                          widget.repo.deleteSearchRecord(
+                                            record.query,
+                                          );
                                           setSheet(() {});
                                         },
                                         icon: const Icon(
-                                            Icons.delete_outline_rounded),
+                                          Icons.delete_outline_rounded,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -345,6 +506,7 @@ class _GalaxyPageState extends State<GalaxyPage>
   // ------------------------------------------------------------------ input
 
   void _onScaleStart(ScaleStartDetails d) {
+    _startTicker();
     _startRad = _scene.cam.goalRad;
     _scene.cam.vth = 0;
     _scene.cam.vph = 0;
@@ -379,9 +541,12 @@ class _GalaxyPageState extends State<GalaxyPage>
 
   void _onWheel(PointerSignalEvent e) {
     if (e is PointerScrollEvent) {
+      _startTicker();
       _scene.cam.goalRad =
-          (_scene.cam.goalRad * math.exp(e.scrollDelta.dy * 0.0012))
-              .clamp(3.0, _scene.maxRad);
+          (_scene.cam.goalRad * math.exp(e.scrollDelta.dy * 0.0012)).clamp(
+            3.0,
+            _scene.maxRad,
+          );
     }
   }
 
@@ -430,11 +595,14 @@ class _GalaxyPageState extends State<GalaxyPage>
     setState(() => _busy = false);
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(
-        content:
-            Text('Добавлено $added заметок · всего ${_scene.notes.length}'),
-        duration: const Duration(seconds: 2),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Добавлено $added заметок · всего ${_scene.notes.length}',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
   }
 
   @override
@@ -474,10 +642,14 @@ class _GalaxyPageState extends State<GalaxyPage>
                           onScaleStart: _onScaleStart,
                           onScaleUpdate: _onScaleUpdate,
                           onScaleEnd: _onScaleEnd,
-                          onTapUp: (d) => _select(_scene.pick(d.localPosition)),
+                          onTapUp: (d) {
+                            FocusManager.instance.primaryFocus?.unfocus();
+                            _select(_scene.pick(d.localPosition));
+                          },
                           child: CustomPaint(
-                              painter: _GalaxyPainter(_scene),
-                              size: Size.infinite),
+                            painter: _GalaxyPainter(_scene),
+                            size: Size.infinite,
+                          ),
                         ),
                       ),
                     ),
@@ -515,8 +687,10 @@ class _GalaxyPageState extends State<GalaxyPage>
             top: pad.top + 66,
             child: ValueListenableBuilder<String>(
               valueListenable: _fps,
-              builder: (_, v, __) => Text(v,
-                  style: AppText.mono(size: 10, color: AppColors.textFaint)),
+              builder: (_, v, __) => Text(
+                v,
+                style: AppText.mono(size: 10, color: AppColors.textFaint),
+              ),
             ),
           ),
           _corner(
@@ -540,15 +714,21 @@ class _GalaxyPageState extends State<GalaxyPage>
                 width: 56,
                 height: 56,
                 decoration: const BoxDecoration(
-                    shape: BoxShape.circle, color: AppColors.accent),
-                child: const Icon(Icons.add_rounded,
-                    color: AppColors.space, size: 28),
+                  shape: BoxShape.circle,
+                  color: AppColors.accent,
+                ),
+                child: const Icon(
+                  Icons.add_rounded,
+                  color: AppColors.space,
+                  size: 28,
+                ),
               ),
             ),
           ),
           Align(
-              alignment: Alignment.bottomCenter,
-              child: _sheetFrame(sel != null)),
+            alignment: Alignment.bottomCenter,
+            child: _sheetFrame(sel != null),
+          ),
         ],
       ),
     );
@@ -588,15 +768,23 @@ class _GalaxyPageState extends State<GalaxyPage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('ПУСТО',
-                style: AppText.mono(
-                    size: 11, ls: 2.4, color: AppColors.textFaint)),
+            Text(
+              'ПУСТО',
+              style: AppText.mono(
+                size: 11,
+                ls: 2.4,
+                color: AppColors.textFaint,
+              ),
+            ),
             const SizedBox(height: 12),
             const Text(
               'Здесь появится\nтвоя карта мыслей',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 24, fontWeight: FontWeight.w600, height: 1.2),
+                fontSize: 24,
+                fontWeight: FontWeight.w600,
+                height: 1.2,
+              ),
             ),
             const SizedBox(height: 10),
             const Text(
@@ -639,35 +827,50 @@ class _GalaxyPageState extends State<GalaxyPage>
         child: Row(
           children: [
             Expanded(
-              child: TextField(
-                controller: _search,
-                onChanged: (q) => setState(() => _runSearch(q)),
-                onSubmitted: widget.repo.recordSearch,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Найти заметку',
-                  fillColor: AppColors.glass,
-                  prefixIcon: const Icon(Icons.search_rounded,
-                      size: 20, color: AppColors.textDim),
-                  suffixIcon: AnimatedSwitcher(
-                    duration: Motion.fast,
-                    child: _search.text.isEmpty
-                        ? IconButton(
-                            key: const ValueKey('history'),
-                            tooltip: 'История и сохранённые запросы',
-                            icon: const Icon(Icons.history_rounded,
-                                size: 18, color: AppColors.textDim),
-                            onPressed: _openSearchRecords,
-                          )
-                        : IconButton(
-                            key: const ValueKey('clear'),
-                            icon: const Icon(Icons.close_rounded,
-                                size: 18, color: AppColors.textDim),
-                            onPressed: () {
-                              _search.clear();
-                              setState(() => _runSearch(''));
-                            },
-                          ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: TextField(
+                    controller: _search,
+                    onChanged: (q) => setState(() => _runSearch(q)),
+                    onSubmitted: widget.repo.recordSearch,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'Найти заметку',
+                      fillColor: AppColors.glass,
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: AppColors.textDim,
+                      ),
+                      suffixIcon: AnimatedSwitcher(
+                        duration: Motion.fast,
+                        child: _search.text.isEmpty
+                            ? IconButton(
+                                key: const ValueKey('history'),
+                                tooltip: 'История и сохранённые запросы',
+                                icon: const Icon(
+                                  Icons.history_rounded,
+                                  size: 18,
+                                  color: AppColors.textDim,
+                                ),
+                                onPressed: _openSearchRecords,
+                              )
+                            : IconButton(
+                                key: const ValueKey('clear'),
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  size: 18,
+                                  color: AppColors.textDim,
+                                ),
+                                onPressed: () {
+                                  _search.clear();
+                                  setState(() => _runSearch(''));
+                                },
+                              ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -677,7 +880,7 @@ class _GalaxyPageState extends State<GalaxyPage>
               icon: Icons.hub_outlined,
               tooltip: _graph ? 'Вернуться к карте' : 'Граф связей',
               active: _graph,
-              onTap: () => setState(() => _graph = !_graph),
+              onTap: _toggleGraph,
             ),
             if (!_graph) ...[
               const SizedBox(width: 8),
@@ -707,9 +910,7 @@ class _GalaxyPageState extends State<GalaxyPage>
 
   Widget _resultChips() {
     final grouped = <String, List<Note>>{};
-    final classNames = {
-      for (final c in widget.repo.classes()) c.id: c.name,
-    };
+    final classNames = {for (final c in widget.repo.classes()) c.id: c.name};
     for (final note in _results) {
       final label = _groupByType
           ? NoteKinds.byId(note.kind).name
@@ -718,7 +919,6 @@ class _GalaxyPageState extends State<GalaxyPage>
     }
     final query = _search.text.trim();
     final isSaved = widget.repo.isSearchSaved(query);
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
       child: Column(
@@ -732,7 +932,10 @@ class _GalaxyPageState extends State<GalaxyPage>
                       ? 'НИЧЕГО НЕ НАЙДЕНО'
                       : 'НАЙДЕНО · ${_results.length}',
                   style: AppText.mono(
-                      size: 10.5, ls: 1.2, color: AppColors.textFaint),
+                    size: 10.5,
+                    ls: 1.2,
+                    color: AppColors.textFaint,
+                  ),
                 ),
               ),
               if (query.isNotEmpty)
@@ -758,20 +961,67 @@ class _GalaxyPageState extends State<GalaxyPage>
           ),
           if (_explain.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Wrap(spacing: 6, runSpacing: 4, children: [
-              for (final e in _explain)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: ShapeDecoration(
-                    color: const Color(0x1AFFFFFF),
-                    shape: const StadiumBorder(),
-                  ),
-                  child: Text(e,
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final e in _explain)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: const Color(0x1AFFFFFF),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(
+                      e,
                       style: AppText.mono(
-                          size: 10.5, ls: .2, color: AppColors.text)),
-                ),
-            ]),
+                        size: 10.5,
+                        ls: .2,
+                        color: AppColors.text,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          _semanticControl(),
+          if (_linkPath.length > 1) ...[
+            const SizedBox(height: 7),
+            Text(
+              'ПУТЬ ПО СВЯЗЯМ',
+              style: AppText.mono(
+                size: 10,
+                ls: 1.1,
+                color: AppColors.textFaint,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (var i = 0; i < _linkPath.length; i++) ...[
+                  if (i > 0)
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 13,
+                      color: AppColors.textFaint,
+                    ),
+                  AppChip(
+                    label: _linkPath[i].title,
+                    dim: i != _linkPath.length - 1,
+                    onTap: () {
+                      final index = _scene.noteIndex[_linkPath[i].id];
+                      if (index != null) _select(_Sel(_Kind.note, index));
+                    },
+                  ),
+                ],
+              ],
+            ),
           ],
           if (_results.isNotEmpty) ...[
             const SizedBox(height: 4),
@@ -803,7 +1053,10 @@ class _GalaxyPageState extends State<GalaxyPage>
                         child: Text(
                           '${group.key} · ${group.value.length}',
                           style: AppText.mono(
-                              size: 10.5, ls: .2, color: AppColors.textDim),
+                            size: 10.5,
+                            ls: .2,
+                            color: AppColors.textDim,
+                          ),
                         ),
                       ),
                       Wrap(
@@ -825,11 +1078,15 @@ class _GalaxyPageState extends State<GalaxyPage>
                           if (group.value.length > 5)
                             Padding(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 8),
+                                horizontal: 8,
+                                vertical: 8,
+                              ),
                               child: Text(
                                 '+${group.value.length - 5}',
                                 style: const TextStyle(
-                                    color: AppColors.textFaint, fontSize: 12),
+                                  color: AppColors.textFaint,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                         ],
@@ -844,6 +1101,66 @@ class _GalaxyPageState extends State<GalaxyPage>
       ),
     );
   }
+
+  Widget _semanticControl() => ValueListenableBuilder<SemanticProgress>(
+    valueListenable: _semantic.progress,
+    builder: (context, progress, _) {
+      if (progress.phase == SemanticPhase.ready) {
+        return const SizedBox.shrink();
+      }
+      if (progress.phase == SemanticPhase.downloading ||
+          progress.phase == SemanticPhase.loading ||
+          progress.phase == SemanticPhase.indexing) {
+        final label = switch (progress.phase) {
+          SemanticPhase.downloading =>
+            'Загрузка модели · ${(progress.fraction * 100).round()}%',
+          SemanticPhase.loading => 'Запуск модели…',
+          SemanticPhase.indexing =>
+            'Индексация заметок · ${progress.indexed}/${progress.total}',
+          _ => '',
+        };
+        return Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    color: AppColors.textDim,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 52,
+                child: LinearProgressIndicator(
+                  value: progress.phase == SemanticPhase.downloading
+                      ? progress.fraction
+                      : progress.phase == SemanticPhase.indexing &&
+                            progress.total > 0
+                      ? progress.indexed / progress.total
+                      : null,
+                  minHeight: 3,
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 4),
+        child: AppButton(
+          label: progress.phase == SemanticPhase.failed
+              ? 'Повторить загрузку модели · 135 МБ'
+              : 'Включить поиск по смыслу · 135 МБ',
+          icon: Icons.auto_awesome_outlined,
+          style: AppButtonStyle.ghost,
+          onTap: _enableSemanticSearch,
+        ),
+      );
+    },
+  );
 
   Widget _chip(String label, _Sel target) =>
       AppChip(label: label, onTap: () => _select(target));
@@ -899,9 +1216,9 @@ class _GalaxyPageState extends State<GalaxyPage>
                             opacity: a,
                             child: SlideTransition(
                               position: Tween(
-                                      begin: const Offset(0, .04),
-                                      end: Offset.zero)
-                                  .animate(a),
+                                begin: const Offset(0, .04),
+                                end: Offset.zero,
+                              ).animate(a),
                               child: c,
                             ),
                           ),
@@ -943,8 +1260,9 @@ class _GalaxyPageState extends State<GalaxyPage>
         return const SizedBox(width: double.infinity);
       final c = sc.classes[sel.i];
       final ids = sc.noteIdxInClass(sel.i);
-      final parents =
-          [for (final p in c.c.parentIds) sc.classById[p]].whereType<_Cls>();
+      final parents = [
+        for (final p in c.c.parentIds) sc.classById[p],
+      ].whereType<_Cls>();
       final subs = [
         for (var i = 0; i < sc.classes.length; i++)
           if (sc.classes[i].c.parentIds.contains(c.c.id)) i,
@@ -975,8 +1293,9 @@ class _GalaxyPageState extends State<GalaxyPage>
               onTap: () async {
                 await Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                      builder: (_) =>
-                          ClassDataPage(repo: widget.repo, classId: c.c.id)),
+                    builder: (_) =>
+                        ClassDataPage(repo: widget.repo, classId: c.c.id),
+                  ),
                 );
                 if (mounted) _reload();
               },
@@ -994,12 +1313,16 @@ class _GalaxyPageState extends State<GalaxyPage>
     final head = [
       kind.name,
       if (kind.hasStatus) NoteStatus.label(n.status),
-      if (widget.repo.changedByAi(n.id)) 'изменено нейросетью'
+      if (widget.repo.changedByAi(n.id)) 'изменено нейросетью',
     ].join(' · ');
     final date = n.eventAt == null
         ? ''
-        : '${days! < 0 ? 'Дата прошла' : days == 0 ? 'Сегодня' : 'Через $days дн.'}'
-            ' · ${_fmt(n.eventAt!)}\n';
+        : '${days! < 0
+                  ? 'Дата прошла'
+                  : days == 0
+                  ? 'Сегодня'
+                  : 'Через $days дн.'}'
+              ' · ${_fmt(n.eventAt!)}\n';
     final facts = [
       for (final f in kind.fields)
         if (n.fields[f.key] != null && n.fields[f.key] != '')
@@ -1017,17 +1340,18 @@ class _GalaxyPageState extends State<GalaxyPage>
       [
         for (final id in n.classIds)
           if (sc.classById[id] != null)
-            _chip(sc.classById[id]!.c.name,
-                _Sel(_Kind.cls, sc.classById[id]!.index)),
+            _chip(
+              sc.classById[id]!.c.name,
+              _Sel(_Kind.cls, sc.classById[id]!.index),
+            ),
         for (final l in links)
           if (sc.noteIndex[l.other.id] != null)
-            _chip('${l.outgoing ? '→' : '←'} ${l.other.title}',
-                _Sel(_Kind.note, sc.noteIndex[l.other.id]!)),
+            _chip(
+              '${l.outgoing ? '→' : '←'} ${l.other.title}',
+              _Sel(_Kind.note, sc.noteIndex[l.other.id]!),
+            ),
       ],
-      leading: NoteIconHero(
-        noteId: n.id,
-        icon: NoteKindIcons.of(n.kind),
-      ),
+      leading: NoteIconHero(noteId: n.id, icon: NoteKindIcons.of(n.kind)),
       action: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -1055,8 +1379,13 @@ class _GalaxyPageState extends State<GalaxyPage>
     );
   }
 
-  Widget _sheetBody(String title, String text, List<Widget> chips,
-      {Widget? action, Widget? leading}) {
+  Widget _sheetBody(
+    String title,
+    String text,
+    List<Widget> chips, {
+    Widget? action,
+    Widget? leading,
+  }) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1065,10 +1394,7 @@ class _GalaxyPageState extends State<GalaxyPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (leading != null) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: leading,
-              ),
+              Padding(padding: const EdgeInsets.only(top: 2), child: leading),
               const SizedBox(width: 8),
             ],
             Expanded(
@@ -1077,14 +1403,20 @@ class _GalaxyPageState extends State<GalaxyPage>
                 child: Text(
                   title,
                   style: const TextStyle(
-                      fontSize: 19, fontWeight: FontWeight.w600, height: 1.25),
+                    fontSize: 19,
+                    fontWeight: FontWeight.w600,
+                    height: 1.25,
+                  ),
                 ),
               ),
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.close_rounded,
-                  size: 20, color: AppColors.textDim),
+              icon: const Icon(
+                Icons.close_rounded,
+                size: 20,
+                color: AppColors.textDim,
+              ),
               onPressed: () => _select(null),
             ),
           ],
@@ -1092,9 +1424,14 @@ class _GalaxyPageState extends State<GalaxyPage>
         const SizedBox(height: 2),
         Padding(
           padding: const EdgeInsets.only(right: 8),
-          child: Text(text,
-              style: const TextStyle(
-                  color: AppColors.textDim, height: 1.5, fontSize: 14)),
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: AppColors.textDim,
+              height: 1.5,
+              fontSize: 14,
+            ),
+          ),
         ),
         if (chips.isNotEmpty) ...[
           const SizedBox(height: 14),
@@ -1104,9 +1441,10 @@ class _GalaxyPageState extends State<GalaxyPage>
             children: [
               for (var i = 0; i < chips.length; i++)
                 Reveal(
-                    delay: Duration(milliseconds: math.min(i, 8) * 30),
-                    dy: 6,
-                    child: chips[i]),
+                  delay: Duration(milliseconds: math.min(i, 8) * 30),
+                  dy: 6,
+                  child: chips[i],
+                ),
             ],
           ),
         ],

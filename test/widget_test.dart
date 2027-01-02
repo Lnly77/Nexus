@@ -13,8 +13,9 @@ import 'package:nexus/data/repository.dart';
 import 'package:nexus/main.dart';
 
 void main() {
-  testWidgets('Nexus root builds with an in-memory repository',
-      (WidgetTester tester) async {
+  testWidgets('Nexus root builds with an in-memory repository', (
+    WidgetTester tester,
+  ) async {
     final database = AppDatabase.openInMemory();
     addTearDown(database.close);
     final repo = Repository(database)..seedIfEmpty();
@@ -22,8 +23,39 @@ void main() {
     await tester.pumpWidget(SecondBrainApp(repo: repo));
 
     expect(
-        find.byWidgetPredicate(
-            (widget) => widget is MaterialApp && widget.title == 'Nexus'),
-        findsOneWidget);
+      find.byWidgetPredicate(
+        (widget) => widget is MaterialApp && widget.title == 'Nexus',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('tapping the visualization dismisses search focus after menu', (
+    WidgetTester tester,
+  ) async {
+    final database = AppDatabase.openInMemory();
+    addTearDown(database.close);
+    final repo = Repository(database)..seedIfEmpty();
+
+    await tester.pumpWidget(SecondBrainApp(repo: repo));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    final search = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.decoration?.hintText == 'Найти заметку',
+    );
+    await tester.tap(search);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    await tester.tap(find.byTooltip('Меню'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Настройки').last);
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(24, 320));
+    await tester.pump();
+
+    expect(tester.testTextInput.isVisible, isFalse);
   });
 }

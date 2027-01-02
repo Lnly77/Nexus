@@ -35,7 +35,7 @@ class AppDatabase {
   }
 
   /// The newest schema version this code knows.
-  static const latestVersion = 6;
+  static const latestVersion = 7;
 
   /// Writes a consistent copy of the database to [file] (replacing it).
   void backupTo(String file) {
@@ -50,8 +50,10 @@ class AppDatabase {
   String? snapshot(String label, {int keep = 3}) {
     final base = path;
     if (base == null) return null;
-    final stamp =
-        DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
+    final stamp = DateTime.now().toIso8601String().replaceAll(
+      RegExp(r'[:.]'),
+      '-',
+    );
     final target = '$base.$label-$stamp.bak';
     backupTo(target);
     final sep = Platform.pathSeparator;
@@ -60,8 +62,7 @@ class AppDatabase {
     final old = dir.listSync().whereType<File>().where((f) {
       final n = f.path.split(sep).last;
       return n.startsWith('$name.$label-') && n.endsWith('.bak');
-    }).toList()
-      ..sort((a, b) => b.path.compareTo(a.path));
+    }).toList()..sort((a, b) => b.path.compareTo(a.path));
     for (final f in old.skip(keep)) {
       f.deleteSync();
     }
@@ -75,7 +76,8 @@ class AppDatabase {
     db.execute('PRAGMA busy_timeout = 5000');
     db.execute('PRAGMA journal_mode = WAL');
     db.execute(
-        'PRAGMA synchronous = NORMAL'); // safe with WAL, much faster writes
+      'PRAGMA synchronous = NORMAL',
+    ); // safe with WAL, much faster writes
     final version =
         db.select('PRAGMA user_version').first['user_version'] as int;
     // Before a migration of an existing database keep a copy to go back to.
@@ -123,6 +125,12 @@ class AppDatabase {
         "SELECT 'classes_seeded', '1' WHERE EXISTS (SELECT 1 FROM classes)",
       );
       db.execute('PRAGMA user_version = 6');
+    }
+    if (version < 7) {
+      for (final sql in _schemaV7) {
+        db.execute(sql);
+      }
+      db.execute('PRAGMA user_version = 7');
     }
   }
 
@@ -287,6 +295,18 @@ const _schemaV6 = <String>[
   CREATE TABLE app_state (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
+  )
+  ''',
+];
+
+/// v7: locally cached vectors for opt-in semantic search.
+const _schemaV7 = <String>[
+  '''
+  CREATE TABLE note_embeddings (
+    note_id TEXT PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
+    model_id TEXT NOT NULL,
+    note_updated_at INTEGER NOT NULL,
+    vector BLOB NOT NULL
   )
   ''',
 ];

@@ -25,20 +25,22 @@ void main() {
   });
 
   group('class graph', () {
-    t('clearing notes and classes stays empty after seeding is checked again',
-        () {
-      repo.seedIfEmpty();
-      final classId = repo.classes().first.id;
-      repo.saveNote(title: 'Удалить', body: '', primaryClassId: classId);
+    t(
+      'clearing notes and classes stays empty after seeding is checked again',
+      () {
+        repo.seedIfEmpty();
+        final classId = repo.classes().first.id;
+        repo.saveNote(title: 'Удалить', body: '', primaryClassId: classId);
 
-      repo.clearAllNotesAndClasses();
+        repo.clearAllNotesAndClasses();
 
-      expect(repo.allNotes(includeArchived: true), isEmpty);
-      expect(repo.search('удалить'), isEmpty);
-      expect(repo.classes(), isEmpty);
-      repo.seedIfEmpty();
-      expect(repo.classes(), isEmpty);
-    });
+        expect(repo.allNotes(includeArchived: true), isEmpty);
+        expect(repo.search('удалить'), isEmpty);
+        expect(repo.classes(), isEmpty);
+        repo.seedIfEmpty();
+        expect(repo.classes(), isEmpty);
+      },
+    );
 
     t('a class cannot become a child of its own descendant', () {
       final a = repo.createClass('A', const []);
@@ -88,13 +90,94 @@ void main() {
   });
 
   group('search', () {
+    t(
+      'stores local semantic vectors and removes vectors for protected notes',
+      () {
+        final openClass = repo.createClass('Общее', const []);
+        final protectedClass = repo.createClass(
+          'Секреты',
+          const [],
+          encrypted: true,
+        );
+        final openId = repo.saveNote(
+          title: 'Открытая заметка',
+          body: '',
+          primaryClassId: openClass,
+        );
+        final secretId = repo.saveNote(
+          title: 'Секретная заметка',
+          body: '',
+          primaryClassId: protectedClass,
+        );
+        final updated = repo.allNotes().firstWhere((note) => note.id == openId);
+        repo.saveSemanticVector(openId, 'model-v1', updated.updatedAt, [
+          .25,
+          .75,
+        ]);
+        repo.saveSemanticVector(secretId, 'model-v1', updated.updatedAt, [
+          .5,
+          .5,
+        ]);
+
+        expect(repo.semanticVectors('model-v1')[openId]?.$2, [.25, .75]);
+        expect(repo.unprotectedNotes().map((note) => note.id), [openId]);
+        expect(repo.semanticVectors('model-v1').keys, [openId]);
+      },
+    );
+
+    t('ranks title matches ahead of body-only matches', () {
+      final classId = repo.createClass('Общее', const []);
+      repo.saveNote(
+        title: 'Черновик',
+        body: 'проектные заметки',
+        primaryClassId: classId,
+      );
+      repo.saveNote(title: 'Проект Альфа', body: '', primaryClassId: classId);
+
+      expect(repo.search('проект').first.title, 'Проект Альфа');
+    });
+
+    t('returns the shortest path to a linked search result', () {
+      final classId = repo.createClass('Общее', const []);
+      final start = repo.saveNote(
+        title: 'Старт',
+        body: '',
+        primaryClassId: classId,
+      );
+      final middle = repo.saveNote(
+        title: 'Связь',
+        body: '',
+        primaryClassId: classId,
+      );
+      final target = repo.saveNote(
+        title: 'Найденное',
+        body: '',
+        primaryClassId: classId,
+      );
+      final unrelated = repo.saveNote(
+        title: 'Не связано',
+        body: '',
+        primaryClassId: classId,
+      );
+      repo.addLink(start, middle);
+      repo.addLink(middle, target);
+
+      expect(repo.linkPathToAny(start, [unrelated, target]).map((n) => n.id), [
+        start,
+        middle,
+        target,
+      ]);
+      expect(repo.linkPathToAny(start, [unrelated]), isEmpty);
+    });
+
     t('finds by another form of the word, by an alias and by a typo', () {
       final a = repo.createClass('Доступы', const []);
       repo.saveNote(
-          title: 'Код домофона',
-          body: 'в общежитии',
-          primaryClassId: a,
-          keywords: 'подъезд вход');
+        title: 'Код домофона',
+        body: 'в общежитии',
+        primaryClassId: a,
+        keywords: 'подъезд вход',
+      );
       expect(repo.search('домофону'), hasLength(1));
       expect(repo.search('подъезд'), hasLength(1));
       expect(repo.search('домафон'), hasLength(1));
@@ -145,22 +228,28 @@ void main() {
     t('lead times: own, then class, then the default', () {
       final a = repo.createClass('A', const []);
       final id = repo.saveNote(
-          title: 'n',
-          body: '',
-          primaryClassId: a,
-          eventAt: DateTime(2027, 1, 1));
-      expect(
-          repo.effectiveLeadMinutes(repo.allNotes().single), const [1440, 0]);
+        title: 'n',
+        body: '',
+        primaryClassId: a,
+        eventAt: DateTime(2027, 1, 1),
+      );
+      expect(repo.effectiveLeadMinutes(repo.allNotes().single), const [
+        1440,
+        0,
+      ]);
       repo.setClassLeadMinutes(a, [10080, 0]);
-      expect(
-          repo.effectiveLeadMinutes(repo.allNotes().single), const [10080, 0]);
+      expect(repo.effectiveLeadMinutes(repo.allNotes().single), const [
+        10080,
+        0,
+      ]);
       repo.saveNote(
-          id: id,
-          title: 'n',
-          body: '',
-          primaryClassId: a,
-          eventAt: DateTime(2027, 1, 1),
-          leadMinutes: [60]);
+        id: id,
+        title: 'n',
+        body: '',
+        primaryClassId: a,
+        eventAt: DateTime(2027, 1, 1),
+        leadMinutes: [60],
+      );
       expect(repo.effectiveLeadMinutes(repo.allNotes().single), const [60]);
     });
 
@@ -179,12 +268,13 @@ void main() {
     t('completing a repeating note moves it to the next occurrence', () {
       final a = repo.createClass('A', const []);
       final id = repo.saveNote(
-          title: 'ДР',
-          body: '',
-          primaryClassId: a,
-          eventAt: DateTime(2026, 3, 12, 9),
-          repeat: 'yearly',
-          kind: 'event');
+        title: 'ДР',
+        body: '',
+        primaryClassId: a,
+        eventAt: DateTime(2026, 3, 12, 9),
+        repeat: 'yearly',
+        kind: 'event',
+      );
       repo.completeNote(id, now: DateTime(2026, 12, 1));
       final n = repo.allNotes().single;
       expect(n.eventAt, DateTime(2027, 3, 12, 9));
@@ -192,27 +282,36 @@ void main() {
       expect(repo.completionTimes([id])[id], hasLength(1));
     });
 
-    t('a plain task becomes done, then archived after a week, and can come back',
-        () {
-      final a = repo.createClass('A', const []);
-      final id = repo.saveNote(
-          title: 'сдать', body: '', primaryClassId: a, kind: 'task');
-      repo.completeNote(id, now: DateTime(2026, 12, 1));
-      final n = repo.allNotes().single;
-      expect(n.status, 'done');
-      expect(n.doneAt, DateTime(2026, 12, 1));
-      expect(repo.archiveFinished(now: DateTime(2026, 12, 5)), 0);
-      expect(repo.archiveFinished(now: DateTime(2026, 12, 9)), 1);
-      expect(repo.allNotes(), isEmpty);
-      expect(repo.archivedNotes(), hasLength(1));
-      repo.reopenNote(id);
-      expect(repo.allNotes().single.status, 'open');
-    });
+    t(
+      'a plain task becomes done, then archived after a week, and can come back',
+      () {
+        final a = repo.createClass('A', const []);
+        final id = repo.saveNote(
+          title: 'сдать',
+          body: '',
+          primaryClassId: a,
+          kind: 'task',
+        );
+        repo.completeNote(id, now: DateTime(2026, 12, 1));
+        final n = repo.allNotes().single;
+        expect(n.status, 'done');
+        expect(n.doneAt, DateTime(2026, 12, 1));
+        expect(repo.archiveFinished(now: DateTime(2026, 12, 5)), 0);
+        expect(repo.archiveFinished(now: DateTime(2026, 12, 9)), 1);
+        expect(repo.allNotes(), isEmpty);
+        expect(repo.archivedNotes(), hasLength(1));
+        repo.reopenNote(id);
+        expect(repo.allNotes().single.status, 'open');
+      },
+    );
 
     t('archived notes are not found by search', () {
       final a = repo.createClass('A', const []);
-      final id =
-          repo.saveNote(title: 'секретный план', body: '', primaryClassId: a);
+      final id = repo.saveNote(
+        title: 'секретный план',
+        body: '',
+        primaryClassId: a,
+      );
       repo.setArchived(id, true);
       expect(repo.search('секретный'), isEmpty);
     });
@@ -220,11 +319,12 @@ void main() {
     t('a save that does not mention the type keeps type and fields', () {
       final a = repo.createClass('A', const []);
       final id = repo.saveNote(
-          title: 'обед',
-          body: '',
-          primaryClassId: a,
-          kind: 'expense',
-          fields: {'amount': 5});
+        title: 'обед',
+        body: '',
+        primaryClassId: a,
+        kind: 'expense',
+        fields: {'amount': 5},
+      );
       repo.saveNote(id: id, title: 'обед в кафе', body: '', primaryClassId: a);
       final n = repo.allNotes().single;
       expect(n.kind, 'expense');
@@ -235,7 +335,10 @@ void main() {
       final a = repo.createClass('A', const []);
       final x = repo.saveNote(title: 'Алгоритмы', body: '', primaryClassId: a);
       final y = repo.saveNote(
-          title: 'План', body: 'см. [[алгоритмы]]', primaryClassId: a);
+        title: 'План',
+        body: 'см. [[алгоритмы]]',
+        primaryClassId: a,
+      );
       final out = repo.linksOf(y).single;
       expect(out.other.id, x);
       expect(out.outgoing, isTrue);
@@ -254,7 +357,11 @@ void main() {
       final a = repo.createClass('A', const []);
       final b = repo.createClass('B', const []);
       repo.saveNote(
-          title: '1', body: '', primaryClassId: a, extraClassIds: [b]);
+        title: '1',
+        body: '',
+        primaryClassId: a,
+        extraClassIds: [b],
+      );
       repo.saveNote(title: '2', body: '', primaryClassId: a);
       expect(repo.primaryCounts(), {a: 2});
     });
@@ -262,21 +369,24 @@ void main() {
     t('datedNotes returns dated, not archived notes in date order', () {
       final a = repo.createClass('A', const []);
       repo.saveNote(
-          title: 'late',
-          body: '',
-          primaryClassId: a,
-          eventAt: DateTime(2027, 5, 1));
+        title: 'late',
+        body: '',
+        primaryClassId: a,
+        eventAt: DateTime(2027, 5, 1),
+      );
       repo.saveNote(title: 'plain', body: '', primaryClassId: a);
       final soon = repo.saveNote(
-          title: 'soon',
-          body: '',
-          primaryClassId: a,
-          eventAt: DateTime(2027, 1, 1));
+        title: 'soon',
+        body: '',
+        primaryClassId: a,
+        eventAt: DateTime(2027, 1, 1),
+      );
       final gone = repo.saveNote(
-          title: 'gone',
-          body: '',
-          primaryClassId: a,
-          eventAt: DateTime(2026, 12, 1));
+        title: 'gone',
+        body: '',
+        primaryClassId: a,
+        eventAt: DateTime(2026, 12, 1),
+      );
       repo.setArchived(gone, true);
       expect(repo.datedNotes().first.id, soon);
       expect(repo.datedNotes().map((n) => n.title), ['soon', 'late']);
@@ -292,19 +402,25 @@ void main() {
     t('type and week narrow the list', () {
       final now = DateTime(2026, 12, 15, 10);
       repo.saveNote(
-          title: 'Позвонить маме',
-          body: '',
-          primaryClassId: home,
-          kind: 'task',
-          eventAt: DateTime(2026, 12, 16, 9));
+        title: 'Позвонить маме',
+        body: '',
+        primaryClassId: home,
+        kind: 'task',
+        eventAt: DateTime(2026, 12, 16, 9),
+      );
       repo.saveNote(
-          title: 'Сдать отчёт',
-          body: '',
-          primaryClassId: home,
-          kind: 'task',
-          eventAt: DateTime(2027, 1, 20, 9));
+        title: 'Сдать отчёт',
+        body: '',
+        primaryClassId: home,
+        kind: 'task',
+        eventAt: DateTime(2027, 1, 20, 9),
+      );
       repo.saveNote(
-          title: 'Идея про дом', body: '', primaryClassId: home, kind: 'idea');
+        title: 'Идея про дом',
+        body: '',
+        primaryClassId: home,
+        kind: 'idea',
+      );
       final r = repo.smartSearch('задачи на этой неделе', now: now);
       expect(r.notes.map((n) => n.title), ['Позвонить маме']);
       expect(r.explain, isNotEmpty);
@@ -313,37 +429,42 @@ void main() {
     t('overdue finds unfinished tasks before today only', () {
       final now = DateTime(2026, 12, 15, 10);
       repo.saveNote(
-          title: 'Старое',
-          body: '',
-          primaryClassId: home,
-          kind: 'task',
-          eventAt: DateTime(2026, 12, 1, 9));
+        title: 'Старое',
+        body: '',
+        primaryClassId: home,
+        kind: 'task',
+        eventAt: DateTime(2026, 12, 1, 9),
+      );
       final done = repo.saveNote(
-          title: 'Старое сделанное',
-          body: '',
-          primaryClassId: home,
-          kind: 'task',
-          eventAt: DateTime(2026, 12, 2, 9));
+        title: 'Старое сделанное',
+        body: '',
+        primaryClassId: home,
+        kind: 'task',
+        eventAt: DateTime(2026, 12, 2, 9),
+      );
       repo.setStatus(done, 'done');
       repo.saveNote(
-          title: 'Будущее',
-          body: '',
-          primaryClassId: home,
-          kind: 'task',
-          eventAt: DateTime(2026, 12, 30, 9));
+        title: 'Будущее',
+        body: '',
+        primaryClassId: home,
+        kind: 'task',
+        eventAt: DateTime(2026, 12, 30, 9),
+      );
       expect(
-          repo.smartSearch('просроченные', now: now).notes.map((n) => n.title),
-          ['Старое']);
+        repo.smartSearch('просроченные', now: now).notes.map((n) => n.title),
+        ['Старое'],
+      );
     });
 
     t('a yearly birthday is found for the month it falls in', () {
       repo.saveNote(
-          title: 'День рождения мамы',
-          body: '',
-          primaryClassId: home,
-          kind: 'event',
-          eventAt: DateTime(1970, 3, 12, 9),
-          repeat: 'yearly');
+        title: 'День рождения мамы',
+        body: '',
+        primaryClassId: home,
+        kind: 'event',
+        eventAt: DateTime(1970, 3, 12, 9),
+        repeat: 'yearly',
+      );
       expect(repo.smartSearch('дни рождения в марте').notes, hasLength(1));
       expect(repo.smartSearch('дни рождения в июне').notes, isEmpty);
     });
@@ -351,53 +472,73 @@ void main() {
     t('class and status operators', () {
       final work = repo.createClass('Работа', const []);
       repo.saveNote(
-          title: 'Отчёт', body: '', primaryClassId: work, kind: 'task');
+        title: 'Отчёт',
+        body: '',
+        primaryClassId: work,
+        kind: 'task',
+      );
       repo.saveNote(
-          title: 'Отчёт дома', body: '', primaryClassId: home, kind: 'task');
+        title: 'Отчёт дома',
+        body: '',
+        primaryClassId: home,
+        kind: 'task',
+      );
       expect(
-          repo
-              .smartSearch('класс:Работа статус:открыто')
-              .notes
-              .map((n) => n.title),
-          ['Отчёт']);
+        repo
+            .smartSearch('класс:Работа статус:открыто')
+            .notes
+            .map((n) => n.title),
+        ['Отчёт'],
+      );
     });
 
     t('a word that only looks like a type falls back to plain text', () {
       repo.saveNote(
-          title: 'Задача про лето',
-          body: '',
-          primaryClassId: home,
-          kind: 'note');
+        title: 'Задача про лето',
+        body: '',
+        primaryClassId: home,
+        kind: 'note',
+      );
       expect(repo.smartSearch('задача лето').notes, hasLength(1));
     });
   });
 
   group('batch operations', () {
-    t('status, class and archive for several notes; protected notes are skipped',
-        () {
-      final a = repo.createClass('A', const []);
-      final b = repo.createClass('B', const []);
-      final secret = repo.createClass('S', const [], encrypted: true);
-      final n1 =
-          repo.saveNote(title: '1', body: '', primaryClassId: a, kind: 'task');
-      final n2 =
-          repo.saveNote(title: '2', body: '', primaryClassId: a, kind: 'task');
-      final n3 = repo.saveNote(title: '3', body: '', primaryClassId: secret);
+    t(
+      'status, class and archive for several notes; protected notes are skipped',
+      () {
+        final a = repo.createClass('A', const []);
+        final b = repo.createClass('B', const []);
+        final secret = repo.createClass('S', const [], encrypted: true);
+        final n1 = repo.saveNote(
+          title: '1',
+          body: '',
+          primaryClassId: a,
+          kind: 'task',
+        );
+        final n2 = repo.saveNote(
+          title: '2',
+          body: '',
+          primaryClassId: a,
+          kind: 'task',
+        );
+        final n3 = repo.saveNote(title: '3', body: '', primaryClassId: secret);
 
-      expect(repo.changeNotes([n1, n2, n3], primaryClassId: b), 1);
-      expect(repo.noteById(n1)!.primaryClassId, b);
-      expect(repo.noteById(n3)!.primaryClassId, secret);
+        expect(repo.changeNotes([n1, n2, n3], primaryClassId: b), 1);
+        expect(repo.noteById(n1)!.primaryClassId, b);
+        expect(repo.noteById(n3)!.primaryClassId, secret);
 
-      repo.changeNotes([n1, n2], status: 'done');
-      expect(repo.noteById(n2)!.status, 'done');
-      repo.changeNotes([n1], archived: true);
-      expect(repo.allNotes().map((n) => n.id), isNot(contains(n1)));
+        repo.changeNotes([n1, n2], status: 'done');
+        expect(repo.noteById(n2)!.status, 'done');
+        repo.changeNotes([n1], archived: true);
+        expect(repo.allNotes().map((n) => n.id), isNot(contains(n1)));
 
-      repo.deleteNotes([n2]);
-      expect(repo.noteById(n2), isNull);
-      // moving into a protected class is refused for every note
-      expect(repo.changeNotes([n1], primaryClassId: secret), 1);
-    });
+        repo.deleteNotes([n2]);
+        expect(repo.noteById(n2), isNull);
+        // moving into a protected class is refused for every note
+        expect(repo.changeNotes([n1], primaryClassId: secret), 1);
+      },
+    );
 
     t('an in-memory database has no snapshot', () {
       expect(repo.snapshot('x'), isNull);
@@ -410,7 +551,10 @@ void main() {
         final fileRepo = Repository(database);
         final classId = fileRepo.createClass('Заметки', const []);
         final id = fileRepo.saveNote(
-            title: 'Снимок', body: 'Сохранено', primaryClassId: classId);
+          title: 'Снимок',
+          body: 'Сохранено',
+          primaryClassId: classId,
+        );
         final snapshotPath = fileRepo.snapshot('before-import');
         expect(snapshotPath, isNotNull);
 
